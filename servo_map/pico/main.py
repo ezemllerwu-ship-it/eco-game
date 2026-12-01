@@ -1,15 +1,24 @@
 # ============================================================
 #  PICO 2 W: reads the knob, drives the 11 continuous servos
 # ============================================================
-# Copy main.py, motion.py and calibrate.py onto the Pico with Thonny.
-# Run calibrate.py FIRST. main.py only moves servos that are calibrated.
+# Copy main.py and motion.py onto the Pico. Set up each servo with the
+# Calibrate button on the Pi's touchscreen panel. main.py only moves
+# servos that have been set up.
+#
+# Stopping = no signal at all, so there is no "stand still" signal to tune.
 #
 # Talks to the Pi 4 over the USB cable, one line of text at a time:
 #   Pi -> Pico   PING                 "I'm here"
 #                POS p1 p2 ... p11    where each region should go (0-1000)
-#                HOME                 go find the hard stops again
+#                HOME                 go find the top again
+#                CAL ON               calibrate mode: stop everything, wait for CALPWM
+#                CALPWM r us          send servo r this exact pulse (0 = no signal)
+#                SAVE r rev up down   save servo r's setup (rev 0/1, seconds)
+#                CAL OFF              leave calibrate mode, re-home
 #   Pico -> Pi   KNOB n               knob position (0-4095)
 #                HOMING / HOMED       homing started / finished
+#                CAL ON run_us stop_us r r r   in calibrate mode (+ set-up regions)
+#                SAVED r / CAL OFF
 
 import json
 import select
@@ -21,7 +30,8 @@ from motion import Mover
 # ----- Settings -----
 SERVO_PINS = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10]   # region 1 = GP0 ... region 11 = GP10
 KNOB_PIN = 26                # middle leg of the potentiometer (3.3 V max!)
-RUN_US = 100                 # speed. MUST match calibrate.py
+STOP_US = 1500               # middle of the servo signal; up/down are either side
+RUN_US = 400                 # speed: how far from STOP_US to drive (100 was too weak to turn)
 MIN_MOVE = 30                # smallest move, out of 1000
 HOME_AT_ONCE = 2             # how many servos go up together (stalling uses a lot of power)
 HOME_EXTRA = 1.3             # run 30% longer than a full trip so it surely hits the stop
@@ -33,7 +43,6 @@ REHOME_IDLE_S = 20           # ...nobody has touched the knob for this long
 REHOME_MUST_MOVES = 25       # after this many, re-home as soon as everything is still
 KNOB_TOUCHED = 25            # knob change that counts as somebody touching it (0-4095)
 PI_TIMEOUT_S = 3             # stop talking if the Pi goes quiet
-STOP_HOLD_S = 0.2            # send "stop" this long, then no signal at all
 
 
 class Servo:
@@ -41,34 +50,35 @@ class Servo:
         self.pwm = PWM(Pin(pin))
         self.pwm.freq(50)
         self.pwm.duty_ns(0)
-        self.stop_us = cal["stop_us"]
         self.sign = -1 if cal["reverse"] else 1
         self.mover = Mover(cal["up_s"], cal["down_s"], MIN_MOVE)
         self.driving = 0
-        self.stopped_for = 0.0
 
     def drive(self, direction, dt):
+        if direction == self.driving:
+            return
         if direction != 0:
-            self.pwm.duty_ns((self.stop_us + self.sign * direction * RUN_US) * 1000)
-        elif self.driving != 0:
-            self.pwm.duty_ns(self.stop_us * 1000)
-            self.stopped_for = 0.0
-        elif self.stopped_for < STOP_HOLD_S:
-            self.stopped_for += dt
-            if self.stopped_for >= STOP_HOLD_S:
-                self.pwm.duty_ns(0)      # no signal = can't creep
+            self.pwm.duty_ns((STOP_US + self.sign * direction * RUN_US) * 1000)
+        else:
+            self.pwm.duty_ns(0)          # no signal = stopped, can't creep
         self.driving = direction
 
     def off(self):
         self.pwm.duty_ns(0)
 
 
-def load_servos():
+def load_calibration():
     try:
         with open("calibration.json") as f:
-            cal = json.load(f)
-    except OSError:
-        print("No calibration.json. Run calibrate.py first.")
+            return json.load(f)
+    except (OSError, ValueError):
+        return {}
+
+
+def load_servos():
+    cal = load_calibration()
+    if not cal:
+        print("No calibration.json. Calibrate first.")
         return {}
     servos = {}
     for region, pin in enumerate(SERVO_PINS, 1):
@@ -175,6 +185,31 @@ def read_knob(adc):
     return total / 16 / 16           # 0-4095
 
 
+# Calibrate mode: the Pi drives one servo by hand from the touchscreen.
+class Calibrator:
+    def __init__(self):
+        self.pwms = {}
+
+    def pulse(self, region, us):
+        if not 1 <= region <= len(SERVO_PINS):
+            return
+        if region not in self.pwms:
+            p = PWM(Pin(SERVO_PINS[region - 1]))
+            p.freq(50)
+            self.pwms[region] = p
+        self.pwms[region].duty_ns(max(0, min(2500, us)) * 1000)
+
+    def all_off(self):
+        for p in self.pwms.values():
+            p.duty_ns(0)
+
+    def save(self, region, reverse, up_s, down_s):
+        cal = load_calibration()
+        cal[str(region)] = {"reverse": reverse, "up_s": up_s, "down_s": down_s}
+        with open("calibration.json", "w") as f:
+            json.dump(cal, f)
+
+
 def main():
     servos = load_servos()
     adc = ADC(KNOB_PIN)
@@ -186,6 +221,7 @@ def main():
     idle_for = 0.0
     targets = None           # newest positions from the Pi
     homing = Homing(servos)
+    calib = None             # a Calibrator while in calibrate mode
     last = time.ticks_us()
 
     try:
@@ -199,14 +235,43 @@ def main():
                 words = line.split()
                 if not words:
                     continue
-                if words[0] == "POS" and len(words) == len(SERVO_PINS) + 1:
-                    try:
+                try:
+                    if words[0] == "POS" and len(words) == len(SERVO_PINS) + 1:
                         targets = [int(w) for w in words[1:]]
-                    except ValueError:
-                        continue
-                elif words[0] == "HOME" and homing is None:
-                    homing = Homing(servos)
-                    pi.say("HOMING")
+                    elif words[0] == "HOME" and homing is None and calib is None:
+                        homing = Homing(servos)
+                        pi.say("HOMING")
+                    elif words == ["CAL", "ON"]:
+                        if calib is None:
+                            for s in servos.values():
+                                s.off()
+                            servos = {}
+                            homing = None
+                            calib = Calibrator()
+                        done = " ".join(sorted(load_calibration(), key=int))
+                        pi.say("CAL ON %d %d %s" % (RUN_US, STOP_US, done))
+                    elif words == ["CAL", "OFF"] and calib is not None:
+                        calib.all_off()
+                        calib = None
+                        servos = load_servos()
+                        homing = Homing(servos)
+                        pi.say("CAL OFF")
+                        pi.say("HOMING")
+                    elif words[0] == "CALPWM" and calib is not None and len(words) == 3:
+                        calib.pulse(int(words[1]), int(words[2]))
+                    elif words[0] == "SAVE" and calib is not None and len(words) == 5:
+                        r = int(words[1])
+                        calib.save(r, words[2] == "1", float(words[3]), float(words[4]))
+                        pi.say("SAVED %d" % r)
+                except ValueError:
+                    continue
+
+            # ----- calibrate mode: only the Pi's hand controls run -----
+            if calib is not None:
+                if pi.quiet_for > PI_TIMEOUT_S:
+                    calib.all_off()          # Pi went quiet: never leave a servo running
+                time.sleep_ms(5)
+                continue
 
             # ----- the knob -----
             knob += (read_knob(adc) - knob) * 0.2     # smooth out the jitter
@@ -244,6 +309,8 @@ def main():
     finally:
         for s in servos.values():
             s.off()
+        if calib is not None:
+            calib.all_off()
 
 
 if __name__ == "__main__":
