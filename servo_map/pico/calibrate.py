@@ -1,6 +1,9 @@
 # ============================================================
-#  CALIBRATE: run this in Thonny, once for each servo
+#  CALIBRATE (OLD WAY): run this in Thonny, once for each servo
 # ============================================================
+# Easier: use the Calibrate button on the Pi's touchscreen instead.
+# Stop main.py first (Ctrl-C in Thonny) so only one thing drives the servos.
+#
 # It finds three things and saves them in calibration.json on the Pico:
 #   1. the exact signal where the servo stands still
 #   2. which direction is up
@@ -13,14 +16,26 @@ import time
 from machine import PWM, Pin
 
 SERVO_PINS = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
-RUN_US = 100        # MUST match main.py
+
+
+# Trips MUST be timed at the speed main.py drives at, or main.py's guess
+# of where each piece is will be wrong (and it can run past the bottom).
+def speed_in_use():
+    try:
+        with open("settings.json") as f:
+            return int(json.load(f).get("run_us", 400))
+    except (OSError, ValueError, AttributeError, TypeError):
+        return 400                   # main.py's default
+
+
+RUN_US = speed_in_use()
 
 
 def load():
     try:
         with open("calibration.json") as f:
             return json.load(f)
-    except OSError:
+    except (OSError, ValueError):
         return {}
 
 
@@ -63,11 +78,11 @@ def calibrate(region):
     finally:
         pwm.duty_ns(0)
 
-    if up_s < 1 or down_s < 1:
-        print("That trip was under 1 second, too fast to be accurate. Not saved.")
+    if up_s < 1 or down_s < 1 or up_s > 60 or down_s > 60:
+        print("Each trip must take 1 to 60 seconds to be accurate. Not saved.")
         return
     cal = load()
-    cal[str(region)] = {"stop_us": stop_us, "reverse": reverse,
+    cal[str(region)] = {"stop_us": stop_us, "reverse": reverse, "run_us": RUN_US,
                         "up_s": round(up_s, 3), "down_s": round(down_s, 3)}
     with open("calibration.json", "w") as f:
         json.dump(cal, f)

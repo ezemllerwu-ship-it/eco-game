@@ -4,6 +4,10 @@
 # First time:   sudo apt install python3-serial
 # Run:          python3 run_map.py
 # Stop:         Ctrl+C
+#
+# OLD: map_panel.py (the touchscreen) does all of this and more. Only one of
+# them can run at a time. Careful: this one follows the knob all the time,
+# so an unplugged or loose knob makes the pieces wander.
 
 import csv
 import os
@@ -18,6 +22,22 @@ PICO_USB_ID = 0x2E8A        # Raspberry Pi's USB id
 
 KNOB_LOW = 40               # the knob never quite reaches 0 or 4095,
 KNOB_HIGH = 4055            # so anything past these counts as the end
+LOCK_FILE = "/tmp/climate-map.lock"     # shared with map_panel.py
+
+
+# Only one program may talk to the Pico. Returns the open lock, or None.
+def take_lock():
+    try:
+        import fcntl
+    except ImportError:
+        return True
+    f = open(LOCK_FILE, "a")
+    try:
+        fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        f.close()
+        return None
+    return f
 
 
 def load_positions():
@@ -81,6 +101,10 @@ def talk(link, years, rows):
 
 
 def main():
+    lock = take_lock()
+    if lock is None:
+        print("map_panel.py (or another run_map.py) is already running. Quit it first.")
+        return
     years, rows = load_positions()
     print("Loaded %d years, %d-%d" % (len(years), years[0], years[-1]), flush=True)
     while True:
@@ -90,7 +114,7 @@ def main():
             time.sleep(2)
             continue
         try:
-            with serial.Serial(port, 115200, timeout=0.1) as link:
+            with serial.Serial(port, 115200, timeout=0.1, write_timeout=1) as link:
                 print("Connected to", port, flush=True)
                 talk(link, years, rows)
         except (serial.SerialException, OSError) as problem:
