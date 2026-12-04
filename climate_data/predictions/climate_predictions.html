@@ -1,0 +1,1200 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>US Warming Futures</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a science-desk projection page for a student project, exact and calm
+   IDEA the warming-stripes poster plus a projection plate, made from the repo's own NOAA regional data
+   PICTURE one large fan chart 1900-2100: measured years, then a spread of random futures per plan; stripes on the same axis below
+   COLOUR white / night #0f1318, ink, heat red #c8371e for the one accent, stripe blues and reds, fixed categorical slots per plan
+   TYPE Schibsted Grotesk 700 titles + Schibsted Grotesk text
+   LAYOUT title and key figures across the top, chart full width, then compare bars beside the plan builder; phone stacks title, chart, controls */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0f1318);--panel:light-dark(#f5f4f1,#171c23);--ink:light-dark(#15181c,#eceff2);--muted:light-dark(#5d646d,#9ba4ae);--rule:light-dark(#e4e3df,#2a313a);--axis:light-dark(#bfbfbf,#4a515a);--heat:light-dark(#c8371e,#ff6a52);--c0:var(--ink);--c1:light-dark(#257de0,#338ced);--c2:light-dark(#f47230,#e76624);--c3:light-dark(#00b894,#00a888);--c4:light-dark(#f2a600,#d28e05);--c5:light-dark(#ee7fac,#e24d8b);--c6:light-dark(#008a17,#0aac23);--c7:light-dark(#6a4ce2,#9887ef)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Schibsted Grotesk",system-ui,"Segoe UI",sans-serif;overflow-x:clip}
+.band{padding:clamp(22px,3.5vw,48px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font-size:clamp(30px,4.2vw,48px);line-height:1.05;letter-spacing:-.02em;margin:0 0 10px;text-wrap:balance;max-width:20em}
+h2{font-size:24px;line-height:1.15;letter-spacing:-.01em;margin:0 0 6px;text-wrap:balance}
+p{margin:0 0 10px;max-width:70ch}
+.sub{color:var(--muted);font-size:17px}
+.top{padding-bottom:12px}
+.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(9.5em,1fr));gap:1px;background:var(--rule);border:1px solid var(--rule);border-radius:10px;overflow:hidden;margin-top:18px}
+.fg{background:var(--bg);padding:12px 14px}
+.fg b{display:block;font-size:clamp(24px,3vw,32px);line-height:1.1;white-space:nowrap}
+.fg span{color:var(--muted);font-size:13px;display:block}
+.fg.hot b{color:var(--heat)}
+.bar{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;margin:4px 0 10px}
+.bar label{font-size:14px;color:var(--muted);display:flex;gap:8px;align-items:center;flex-wrap:wrap;max-width:100%}
+.bar select{max-width:min(100%,24em);text-overflow:ellipsis}
+select,button{font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1px solid var(--axis);border-radius:8px;min-height:44px;padding:0 12px}
+button{cursor:pointer;font-weight:500}
+button.go{background:var(--heat);border-color:var(--heat);color:#fff}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--c1);outline-offset:2px}
+.seed{font-size:13px;color:var(--muted)}
+.legend{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 8px}
+.chip{display:inline-flex;align-items:center;gap:8px;min-height:36px;padding:0 10px;font-size:14px;border-radius:999px;border:1px solid var(--rule);background:var(--bg)}
+.chip i{width:14px;height:4px;border-radius:2px;display:inline-block}
+.chip[aria-pressed=false]{opacity:.45}
+.chip[aria-pressed=false] i{background:transparent!important;outline:1px dashed var(--muted)}
+.fig{position:relative;height:clamp(320px,48vw,470px)}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%;touch-action:pan-y}
+svg text{font:13px "Schibsted Grotesk",system-ui,sans-serif;fill:var(--muted);paint-order:stroke;stroke:var(--bg);stroke-width:4px}
+svg text.lab{fill:var(--ink);font-weight:500}
+#stripes{display:block;width:100%;height:34px}
+.skey{display:flex;justify-content:space-between;gap:8px;font-size:13px;color:var(--muted);margin-top:4px}
+.tip{position:absolute;pointer-events:none;background:var(--bg);border:1px solid var(--rule);border-radius:8px;padding:8px 10px;font-size:13px;line-height:1.4;box-shadow:0 4px 14px rgba(0,0,0,.12);display:none;z-index:2;min-width:180px}
+.tip div{display:flex;gap:8px;align-items:center;white-space:nowrap}
+.tip i{width:10px;height:3px;border-radius:2px;display:inline-block}
+.tip em{font-style:normal;margin-left:auto;padding-left:10px;font-variant-numeric:tabular-nums}
+.cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(20px,3vw,40px);align-items:start}
+.panel{background:var(--panel);border-radius:12px;padding:clamp(16px,2vw,24px)}
+.seg{display:inline-flex;border:1px solid var(--axis);border-radius:8px;overflow:hidden}
+.seg button{border:0;border-radius:0;min-height:40px}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.cmp{margin-top:14px;display:grid;gap:10px}
+.row{display:grid;grid-template-columns:minmax(7.5em,10em) minmax(0,1fr) auto;gap:4px 12px;align-items:center;font-size:14px}
+.row .nm{display:flex;gap:8px;align-items:center}
+.row .nm i{width:10px;height:10px;border-radius:50%;flex:none}
+.trk{position:relative;height:22px}
+.trk .now{position:absolute;top:0;bottom:0;width:1px;background:var(--axis)}
+.trk .rg{position:absolute;top:8px;height:6px;border-radius:3px;opacity:.35}
+.trk .md{position:absolute;top:3px;width:16px;height:16px;margin-left:-8px;border-radius:50%;border:2px solid var(--panel)}
+.row .v{text-align:right;white-space:nowrap}
+.row .v small{display:block;color:var(--muted);font-size:13px}
+.scale{display:flex;justify-content:space-between;font-size:13px;color:var(--muted);margin-left:calc(min(10em,40%) + 12px)}
+.insight{margin-top:16px;border-top:1px solid var(--rule);padding-top:14px}
+.sw{display:inline-flex;gap:10px;align-items:center;font-size:14px;min-height:40px;cursor:pointer;font-weight:500;margin-top:2px}
+.sw input{appearance:none;-webkit-appearance:none;width:44px;height:26px;border-radius:13px;background:var(--axis);position:relative;cursor:pointer;flex:none;margin:0;transition:background .15s}
+.sw input::after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:left .15s}
+.sw input:checked{background:var(--ink)}
+.sw input:checked::after{left:21px;background:var(--bg)}
+.sw input:disabled{opacity:.35;cursor:default}
+.chg{font-size:13px;font-weight:500;color:var(--ink)}
+@media(prefers-reduced-motion:reduce){.sw input,.sw input::after{transition:none}}
+.note{font-size:13px;color:var(--muted);margin:4px 0 0}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 4px}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{padding:9px 10px;border-bottom:1px solid var(--rule);text-align:right;white-space:nowrap}
+th{font-size:13px;color:var(--muted);font-weight:500;vertical-align:bottom;white-space:normal}
+th:first-child,td:first-child{text-align:left;white-space:normal}
+td{font-variant-numeric:tabular-nums}
+tbody tr{cursor:pointer}
+tbody tr:hover{background:var(--panel)}
+tbody tr.sel{background:color-mix(in srgb,var(--heat) 12%,transparent)}
+td small{display:block;color:var(--muted);font-size:13px}
+.how{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,22em),1fr));gap:12px 36px}
+.how p{font-size:15px}
+.src{font-size:13px;color:var(--muted)}
+textarea{width:100%;height:120px;font:13px ui-monospace,Consolas,monospace;margin-top:8px;color:var(--ink);background:var(--bg);border:1px solid var(--axis);border-radius:8px}
+.hidden{display:none}
+.seg{flex-wrap:wrap;max-width:100%}
+.seg button{flex:1 1 auto}
+h3{font-size:18px;line-height:1.2;margin:26px 0 2px}
+.pkg{background:var(--panel);border-radius:10px;padding:12px 16px;margin:12px 0 4px;display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;font-size:15px}
+.pkg b{font-size:20px}
+.lawscale,.law{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,8em) 5.2em;gap:0 14px;align-items:center}
+.lawscale{font-size:12px;color:var(--muted);margin-top:14px}
+.lawscale>span:last-child{text-align:right}
+.lawscale div{display:flex;justify-content:space-between;gap:8px}
+.law{padding:6px 0 2px;border-top:1px solid var(--rule)}
+.law .sw{font-weight:400;align-items:center;min-height:44px}
+.law .sw b{font-weight:500;display:block;line-height:1.3;font-size:15px}
+.law .nosw{padding-left:54px;cursor:default}
+.stw{display:block;font-size:12px;color:var(--muted)}
+.stw .chg{font-size:12px}
+.law .v{font-size:15px;font-weight:500}
+.ld{grid-column:1/-1;margin:-4px 0 4px 54px}
+.ld summary{font-size:13px;color:var(--muted);cursor:pointer;width:max-content;min-height:28px;display:flex;align-items:center;gap:6px}
+.ld summary::marker{content:""}
+.ld summary::-webkit-details-marker{display:none}
+.ld summary::after{content:"";width:5px;height:5px;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:translateY(-2px) rotate(45deg);margin-left:2px}
+.ld[open] summary::after{transform:translateY(1px) rotate(-135deg)}
+.ld[open] summary,.ld summary:hover{color:var(--ink)}
+.ld p{margin:2px 0 6px;font-size:14px;line-height:1.45;max-width:60ch}
+.ld .stt{font-size:13px}
+.lawgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px 36px;align-items:start;margin-top:10px}
+.lawstick{position:sticky;top:58px;border:1px solid var(--rule);border-radius:12px;padding:14px 16px 6px;background:var(--bg)}
+.lawstick .pkg{margin:0;padding:0;background:none;display:block}
+.lawstick .pkg b{display:block;font-size:30px;line-height:1.1}
+.lawstick .pkg span{display:block;font-size:14px;color:var(--muted)}
+.pkgd{display:block;font-size:13px;color:var(--muted);margin-top:6px;line-height:1.45}
+.lawstick #lawMsg{margin:6px 0 0;min-height:0}
+.lawstick .fig.dfig{height:clamp(240px,26vw,320px);margin-top:6px}
+#laws{margin-top:8px;display:grid;gap:8px}
+.grp{border:1px solid var(--rule);border-radius:10px;background:var(--bg)}
+.grp.chg{border-color:color-mix(in srgb,var(--c7) 55%,var(--rule))}
+.grp>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:6px 12px;flex-wrap:wrap;min-height:52px;padding:8px 44px 8px 14px;position:relative;border-radius:10px}
+.grp>summary::-webkit-details-marker{display:none}
+.grp>summary::after{content:"";position:absolute;right:16px;top:50%;width:8px;height:8px;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);transform:translateY(-70%) rotate(45deg);transition:transform .15s}
+.grp[open]>summary::after{transform:translateY(-30%) rotate(-135deg)}
+.grp>summary:hover{background:var(--panel)}
+.grp>summary:focus-visible{outline:3px solid var(--c1);outline-offset:2px}
+.gn{font-weight:600;font-size:16px;line-height:1.25}
+.gc{font-size:13px;color:var(--muted);margin-left:auto}
+.gc b{font-weight:600;color:var(--ink)}
+.gbody{padding:0 14px 6px}
+.gbody .lawscale{margin-top:0;padding:4px 0 6px}
+@media(prefers-reduced-motion:reduce){.grp>summary::after{transition:none}}
+@media(max-width:860px){.lawgrid{grid-template-columns:minmax(0,1fr)}.lawstick{order:-1;top:46px;z-index:4;border-radius:0 0 12px 12px;box-shadow:0 6px 14px rgba(0,0,0,.18);padding:8px 12px 2px}.lawstick .pkg b{font-size:22px;display:inline;margin-right:8px}.lawstick .pkg span{display:inline;font-size:13px}.pkgd,.lawstick .btns{display:none}.lawstick .fig.dfig{height:170px;margin-top:2px}}
+.law.on{background:color-mix(in srgb,var(--c1) 8%,transparent)}
+.lw b{font-weight:500;display:block;line-height:1.3}
+.stt{display:block;font-size:13px;color:var(--muted)}
+.lw .note{margin:3px 0 0}
+.trk2{position:relative;height:22px}
+.trk2 .zero{position:absolute;left:50%;top:0;bottom:0;width:1px;background:var(--axis)}
+.trk2 .rg{position:absolute;top:8px;height:6px;border-radius:3px;opacity:.35}
+.trk2 .md{position:absolute;top:3px;width:16px;height:16px;margin-left:-8px;border-radius:50%;border:2px solid var(--bg)}
+.trk2 .clip{position:absolute;top:-1px;font-size:13px;color:var(--muted)}
+.law .v{text-align:right;white-space:nowrap}
+.law .v small{display:block;color:var(--muted);font-size:13px}
+#lawMsg{min-height:1.4em;margin-top:6px}
+.fig.dfig{height:clamp(260px,32vw,340px);margin-top:10px}
+.deg{display:grid;grid-template-columns:5.6em minmax(0,1fr) minmax(0,14em);gap:8px 20px;padding:14px 10px;border-top:1px solid var(--rule);align-items:start}
+.deg.here{background:color-mix(in srgb,var(--heat) 9%,transparent);border-radius:8px}
+.dchip{font-size:24px;font-weight:700;line-height:1;border-radius:8px;padding:10px 6px;text-align:center;white-space:nowrap}
+.dchip small{display:block;font-size:12px;font-weight:500;margin-top:5px;opacity:.85}
+.deg h4{margin:0 0 4px;font-size:17px;line-height:1.25}
+.deg ul{margin:0;padding:0;list-style:none}
+.deg li{font-size:15px;margin:4px 0;line-height:1.45}
+.deg li b{font-weight:500}
+.deg li.rec{color:var(--muted);font-size:14px}
+.mk{display:flex;flex-direction:column;gap:6px;align-items:flex-start}
+.mk span{display:inline-flex;gap:8px;align-items:center;font-size:13px;border:1px solid var(--rule);background:var(--bg);border-radius:999px;padding:3px 10px;white-space:nowrap}
+.mk i{width:10px;height:10px;border-radius:50%;flex:none}
+.deg li.tp{color:var(--heat);font-weight:500}
+.tiprow{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,15rem) repeat(4,4.6rem);gap:6px 14px;align-items:center;padding:12px 4px;border-top:1px solid var(--rule)}
+.tiprow.hd{border-top:0;padding-bottom:4px;font-size:12px;color:var(--muted);align-items:end}
+.tiprow.hd>div:nth-child(n+3){text-align:center}
+.tiprow h4{margin:0;font-size:16px;line-height:1.3}
+.tipd{border-top:1px solid var(--rule)}
+.tipd>summary.tiprow{border-top:0;list-style:none;cursor:pointer;border-radius:6px}
+.tipd>summary::-webkit-details-marker{display:none}
+.tipd>summary:hover{background:var(--panel)}
+.tipd>summary:focus-visible{outline:3px solid var(--c1);outline-offset:2px}
+.tmore{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--muted);margin-top:2px}
+.tmore::after{content:"";width:5px;height:5px;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:translateY(-2px) rotate(45deg)}
+.tipd[open] .tmore{color:var(--ink)}
+.tipd[open] .tmore::after{transform:translateY(1px) rotate(-135deg)}
+.tipbody{padding:0 4px 14px}
+.tipbody p{margin:2px 0 6px;font-size:14px;line-height:1.5;max-width:75ch}
+.tipbody .stt{font-size:13px;color:var(--muted)}
+.tiprow p{margin:3px 0 0;font-size:14px;color:var(--muted);line-height:1.45}
+.trng{position:relative;height:26px}
+.trng .ax{position:absolute;left:0;right:0;top:12px;height:2px;background:var(--rule)}
+.trng .rg{position:absolute;top:8px;height:10px;border-radius:5px;background:color-mix(in srgb,var(--heat) 35%,transparent)}
+.trng .ce{position:absolute;top:5px;width:4px;height:16px;margin-left:-2px;border-radius:2px;background:var(--heat)}
+.trng .now{position:absolute;top:0;bottom:0;width:0;border-left:2px dotted var(--muted)}
+.trng .pt{position:absolute;top:0;bottom:0;width:0;border-left:2px solid}
+.tscale{position:relative;height:16px;font-size:12px;color:var(--muted)}
+.tscale span{position:absolute;transform:translateX(-50%)}
+.pc{text-align:center;font-size:15px;font-weight:600;border-radius:6px;padding:6px 0;font-variant-numeric:tabular-nums}
+.pc small{display:none;font-variant-numeric:normal}
+.tkey{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13px;color:var(--muted);margin:6px 0 4px}
+.tkey i{display:inline-block;width:14px;height:0;border-top:2px solid;vertical-align:middle;margin-right:6px}
+@media(max-width:820px){.tiprow{grid-template-columns:repeat(4,minmax(0,1fr))}.tiprow>div:nth-child(1),.tiprow>div:nth-child(2){grid-column:1/-1}.tiprow.hd>div:nth-child(1){display:none}.pc small{display:block;font-size:11px;font-weight:500;color:var(--muted)}.tiprow.hd>div:nth-child(n+3){display:none}}
+.toc{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(8px);border-bottom:1px solid var(--rule);padding:0 max(5vw,16px)}
+.toc .wrap{display:flex;gap:4px 18px;align-items:center;overflow-x:auto;scrollbar-width:none;white-space:nowrap;min-height:46px}
+.toc b{font-size:15px;margin-right:6px;flex:none}
+.toc a{flex:none}
+.figs{display:flex;flex-wrap:wrap}
+.fg{flex:1 1 11em}
+.toc a{color:var(--muted);text-decoration:none;font-size:14px;padding:12px 0}
+.toc a:hover,.toc a:focus-visible{color:var(--ink)}
+html{scroll-padding-top:56px;scroll-behavior:smooth}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+.steps{list-style:none;margin:18px 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,15em),1fr));gap:10px}
+.steps a{display:block;height:100%;padding:12px 14px;border:1px solid var(--rule);border-radius:10px;color:inherit;text-decoration:none}
+.steps a:hover{border-color:var(--axis);background:var(--panel)}
+.steps b{display:block;font-size:16px;margin-bottom:2px}
+.steps span{font-size:14px;color:var(--muted);line-height:1.45;display:block}
+.hint{font-size:15px;margin-bottom:12px}
+details.more{margin-top:18px;border-top:1px solid var(--rule);padding-top:10px}
+details.more summary{cursor:pointer;font-weight:500;font-size:15px;min-height:40px;display:flex;align-items:center;gap:8px;list-style:none}
+details.more summary::-webkit-details-marker{display:none}
+details.more summary::before{content:"+";display:inline-grid;place-items:center;width:22px;height:22px;border:1px solid var(--axis);border-radius:50%;font-size:15px;line-height:1}
+details.more[open] summary::before{content:"−"}
+details.more p{font-size:14px;color:var(--muted);max-width:80ch}
+.note a,.hint a{color:inherit}
+.linkst{flex:none;margin-left:auto;font-size:13px;color:var(--muted);display:inline-flex;align-items:center;gap:6px;padding-left:10px}
+.linkst::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--c3)}
+.linkst.off::before{background:var(--heat)}
+/* ---- Raspberry Pi kiosk: one full-screen tab at a time ---- */
+html.kiosk,html.kiosk body{height:100%;overflow:hidden}
+html.kiosk body{display:flex;flex-direction:column;font-size:15px;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+html.kiosk header{display:none}
+html.kiosk .toc{position:static;flex:none;padding:4px 8px;backdrop-filter:none;background:var(--panel);display:flex;align-items:center;gap:6px}
+html.kiosk .toc .wrap{max-width:none;min-height:42px;gap:2px;flex:1;margin:0}
+html.kiosk .toc b{display:none}
+html.kiosk .toc a{padding:9px 10px;border-radius:8px;color:var(--ink);font-size:14px;font-weight:500}
+html.kiosk .linkst{font-size:12px;margin:0;padding:0 2px}
+@media(max-width:860px){html.kiosk .linkst{font-size:0;gap:0}html.kiosk .toc a{padding:9px 8px}}
+.kphone{background:var(--panel);border:1px solid var(--rule);border-radius:10px;padding:10px 14px;margin:0 0 14px;font-size:15px;line-height:1.45}
+html.kiosk #presets button{min-height:38px;font-size:14px}
+html.kiosk .fg:nth-child(2),html.kiosk .fg:nth-child(4){display:none}
+html.kiosk .toc a.on{background:var(--ink);color:var(--bg)}
+html.kiosk .kexit{flex:none;min-height:36px;padding:0 14px;font-size:14px;margin-left:6px}
+html.kiosk main{flex:1;min-height:0;position:relative}
+html.kiosk main>section{position:absolute;inset:0;overflow:auto;display:none;padding:10px 14px;overscroll-behavior:contain}
+html.kiosk main>section.on{display:block}
+html.kiosk .wrap{max-width:none}
+html.kiosk h2{font-size:20px}
+html.kiosk .hint,html.kiosk #skey,html.kiosk details.more,html.kiosk #lawLede{display:none}
+html.kiosk #forecast .wrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(10.5em,13em);gap:8px 14px;height:100%}
+html.kiosk #forecast .wrap>h2,html.kiosk #forecast .wrap>p{display:none}
+.kmain{display:flex;flex-direction:column;min-height:0}
+.kmain #head{font-size:clamp(16px,2.5vw,26px);margin:0 0 6px;max-width:none}
+.kmain #figs{margin:0 0 4px;flex:none}
+html.kiosk .fg{padding:5px 8px;flex-basis:6.5em}
+html.kiosk .fg b{font-size:clamp(15px,2.1vw,24px)}
+html.kiosk .fg span{font-size:11px;line-height:1.25}
+.kmain .fig{flex:1;height:auto;min-height:110px}
+.kmain #stripes{height:12px;flex:none}
+.kside{overflow:auto;display:flex;flex-direction:column;gap:8px;min-height:0;padding-bottom:6px}
+.kside .bar{flex-direction:column;align-items:stretch;gap:6px;margin:0}
+.kside .bar label{flex-direction:column;align-items:stretch;gap:2px}
+.kside .bar select{width:100%;max-width:none}
+.kside .legend{flex-direction:column;flex-wrap:nowrap;margin:0}
+.kside .chip{justify-content:flex-start;min-height:38px}
+html.kiosk #laws-sec.on{overflow:hidden}
+html.kiosk #laws-sec .wrap{height:100%;display:flex;flex-direction:column}
+html.kiosk #lawHead{font-size:18px;margin-bottom:4px}
+html.kiosk .lawgrid{flex:1;min-height:0;margin:0;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:12px}
+html.kiosk .lawside{overflow:auto;height:100%;padding-right:4px;overscroll-behavior:contain}
+html.kiosk .lawstick{position:static;order:0;height:100%;display:flex;flex-direction:column;box-shadow:none;border-radius:12px;padding:10px 12px 4px}
+html.kiosk .lawstick .pkg b{display:block;font-size:24px;margin:0}
+html.kiosk .lawstick .pkg span{display:block;font-size:13px}
+html.kiosk .pkgd{display:none}
+html.kiosk .lawstick .fig.dfig{flex:1;height:auto;min-height:100px}
+html.kiosk .lawstick .btns{display:flex;margin:4px 0}
+@media(max-width:700px){.deg{grid-template-columns:4.4em minmax(0,1fr)}.deg .mk{grid-column:2;flex-direction:row;flex-wrap:wrap}.dchip{font-size:20px}}
+@media(max-width:860px){.cols{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.law,.lawscale{grid-template-columns:minmax(0,1fr) auto}.law .trk2,.lawscale div{display:none}}
+@media(max-width:600px){table{font-size:13px}th,td{padding:6px 4px}.row{grid-template-columns:minmax(0,1fr) auto}.row .trk{grid-column:1/-1;grid-row:2}.scale{margin-left:0}}
+</style>
+</head>
+<body>
+<nav class="toc" aria-label="Sections"><div class="wrap"><b>US Warming Futures</b><a href="#forecast">Forecast</a><a href="#compare">Compare plans</a><a href="#laws-sec">Build a plan</a><a href="#tip-sec">Tipping points</a><a href="#deg-sec">What it means</a><a href="#regions">Regions</a><a href="#how">How it works</a></div></nav>
+
+<header class="band top"><div class="wrap">
+  <h1 id="head">On today's path, the lower 48 states keep warming through 2100</h1>
+  <p class="sub" id="lede">How much warmer the US could get by 2100, compared with the 1800s, under today's policies and under the plans you pick.</p>
+  <div class="figs" id="figs"></div>
+  <ol class="steps">
+    <li><a href="#forecast"><b>1. See the forecast</b><span>Pick your region. The chart shows 125 years of measured temperatures, then hundreds of possible futures.</span></a></li>
+    <li><a href="#laws-sec"><b>2. Build a plan</b><span>Flip real laws, treaties and pledges on or off and watch the future change.</span></a></li>
+    <li><a href="#deg-sec"><b>3. See what it means</b><span>Find out what each degree brings: heat waves, drought, sea level and tipping points.</span></a></li>
+  </ol>
+</div></header>
+
+<main>
+<section class="band" id="forecast" style="padding-top:8px"><div class="wrap">
+  <h2>Where temperatures are headed</h2>
+  <p class="sub hint">Up to 2025 the thin gray line is each measured year and the thick line is the 10-year average. After that, each colored line is the middle of 300 possible futures for one plan. The shaded band covers 90% of the futures for the highlighted plan, and the two faint lines are two of those futures picked at random, bumps and all. Hover or tap the chart to read any year.</p>
+  <div class="bar">
+    <label for="region">Your region <select id="region"></select></label>
+    <label for="focus">Highlight <select id="focus"></select></label>
+    <button class="go" id="rerun" type="button" title="Draw a fresh set of 300 random futures">New random futures</button>
+    <span class="seed" id="seed"></span>
+  </div>
+  <div class="bar"><div class="seg" id="view" role="group" aria-label="Chart view"><button type="button" data-v="temp">Temperature</button><button type="button" data-v="diff">Change vs today's path</button></div></div>
+  <p class="seed" style="margin:0 0 4px">Tap a plan below to show or hide it.</p>
+  <div class="legend" id="legend" aria-label="Show or hide plans"></div>
+  <div class="fig" id="fig"><svg id="chart" role="img" aria-label="Measured temperature change 1900–2025 and projected change to 2100 for each plan"></svg><div class="tip" id="tip"></div></div>
+  <svg id="stripes" aria-hidden="true" preserveAspectRatio="none"></svg>
+  <div class="skey" id="skey"><span>Each stripe is one year, blue for cooler and red for warmer than the 1850–1900 average. After 2025 the stripes show one random future for the highlighted plan.</span></div>
+</div></section>
+
+<section class="band" id="compare" style="background:var(--panel)"><div class="wrap cols">
+  <div>
+    <h2>How much each plan helps</h2>
+    <p class="sub hint">The dot is the middle of all 300 futures and the bar covers 90% of them. The thin line marks where temperatures are today.</p>
+    <div class="seg" role="group" aria-label="Year"><button type="button" data-y="2050">2050</button><button type="button" data-y="2075">2075</button><button type="button" data-y="2100" aria-pressed="true">2100</button></div>
+    <div class="cmp" id="cmp"></div>
+  </div>
+  <div class="panel" style="background:var(--bg)">
+    <h2>What stands out</h2>
+    <div id="insight"></div>
+    <p class="note">These plans are idealized changes for the whole world. To build a plan out of real laws, treaties and pledges, scroll down to <a href="#laws-sec">Build a plan</a>.</p>
+  </div>
+</div></section>
+
+<section class="band" id="laws-sec"><div class="wrap">
+  <h2 id="lawHead">Build your own plan from real climate laws</h2>
+  <p class="sub" id="lawLede" style="font-size:16px"></p>
+  <div class="lawgrid">
+    <div class="lawside">
+      <div class="bar"><label>Show effects for <select id="lawRegion"></select></label></div>
+      <p class="seed" style="margin:2px 0 6px">Start from a ready-made plan, or flip the switches one at a time.</p>
+      <div class="btns" id="presets"><button type="button" data-pre="today">Today's laws</button><button type="button" data-pre="pledges">Every world pledge kept</button><button type="button" data-pre="strong">Strongest real options</button><button type="button" data-pre="repeal">Repeal every law</button></div>
+      <div class="bar">
+        <span class="seed">Effects by</span>
+        <div class="seg" role="group" aria-label="Year"><button type="button" data-y="2050">2050</button><button type="button" data-y="2075">2075</button><button type="button" data-y="2100" aria-pressed="true">2100</button></div>
+      </div>
+      <p class="seed" style="margin:10px 0 0">Click a group to open it and see its switches.</p>
+      <div id="laws"></div>
+    </div>
+    <div class="lawstick" aria-label="Live result">
+      <div class="pkg" id="pkg"></div>
+      <p class="seed" id="lawMsg" aria-live="polite"></p>
+      <div class="fig dfig" id="dfig"><svg id="dchart" role="img" aria-label="Your plan compared with today's laws, 2025 to 2100, with one line per changed law"></svg><div class="tip" id="dtip"></div></div>
+      <div class="btns"><button type="button" id="toMain">See your plan on the main chart</button></div>
+    </div>
+  </div>
+  <details class="more"><summary>How these numbers work</summary>
+    <p>Each switch changes world emissions, in billions of tons of CO₂-equivalent a year, compared with today's path. Today's path stands for the policies in place worldwide, which add up to about 2.7°C of global warming by 2100 (Climate Action Tracker). Laws already in force are part of it and pledges aren't. Once a law reaches its target year, its cut stays at that level through 2100. The refrigerant treaty (Kigali) and the Methane Pledge are entered as a direct change in warming, because those gases fade within years to decades.</p>
+    <p>Every law acts on world temperature. The model turns that into °F for each region using how fast the region has warmed for each degree of world warming since 1975, so faster-warming regions feel a bigger effect. It doesn't capture effects that depend on where the cuts happen, such as cleaner air near a closed coal plant.</p>
+    <p>The bar on each row covers 90% of the 300 runs. The spread comes from how much warming each ton causes, how strongly each region reacts, and the law's own range of estimates. Weather noise cancels out, because every law is compared with today's path on the same runs.</p>
+    <p>Only switches that change the US average by at least 0.05°F by 2100 are listed; smaller laws are folded into the package switches. Some switches overlap (net-zero targets include China's and India's), so turning one on switches the other back. Bills from before 2022 are compared with today's path, so treat their numbers as illustrations.</p>
+    <p>US numbers come from <i>reports/US climate legislation warming effects.md</i> in this repo. Numbers for other countries and treaties are rough sizes from the sources named on each row, with status as of mid-2026.</p>
+    <p><b>Climate Shift Index.</b> Climate Central's index (−5 to +5) rates how much climate change made a given day's temperature more likely. No study links particular laws to future index values. A law can only move it by changing how much warming happens, and the effects here are small next to the day-to-day swings the index measures.</p>
+  </details>
+</div></section>
+
+<section class="band" id="tip-sec"><div class="wrap">
+  <h2 id="tipHead">Tipping points</h2>
+  <p class="sub" id="tipLede" style="font-size:16px"></p>
+  <div class="bar"><div class="seg" role="group" aria-label="Year"><button type="button" data-y="2050">2050</button><button type="button" data-y="2075">2075</button><button type="button" data-y="2100" aria-pressed="true">2100</button></div></div>
+  <div id="tips"></div>
+  <details class="more"><summary>How these numbers work</summary>
+    <p>Passing a tipping point starts the change, even if warming then stops. Ice sheets take centuries or longer to play out after that.</p>
+    <p>Thresholds come from Armstrong McKay et al. 2022 (Science), updated where the Global Tipping Points Report 2025 revised them: coral reefs, the Amazon and the ocean mixing south of Greenland. The Atlantic overturning circulation's best estimate (3°C) sits between the report's "around 2°C" and the 2022 paper's 4°C, and matches how often climate models show it shutting down.</p>
+    <p>Each run draws its own threshold for every tipping point, most likely near the best estimate and with half the chance on each side of it. The run then checks whether its warming has passed that threshold. Fast systems tip as soon as warming passes the line. Ice sheets must stay past it for about 30 years, because a short overshoot may not commit them.</p>
+    <p>The model doesn't feed tipping points back into warming. The published feedbacks partly cancel: permafrost and the Amazon add warmth, while a collapsing ocean circulation and the loss of southern forests take some away.</p>
+  </details>
+</div></section>
+
+<section class="band" id="deg-sec" style="background:var(--panel)"><div class="wrap">
+  <h2 id="degHead">What each degree could mean</h2>
+  <p class="sub" id="degLede" style="font-size:16px"></p>
+  <div id="ladder"></div>
+  <details class="more"><summary>Where these effects come from</summary>
+    <p>Effects are for the US as a whole and lean to the upper end of published ranges. They show how bad things could reasonably get, not the most likely outcome. Each step is the US average in °F above 1850–1900, matched to global warming at this page's own ratio of about 2.4°F of US warming per 1°C of world warming. A region that warms faster reaches each step sooner.</p>
+    <p>Heat, rain and drought figures come from IPCC AR6 Figure SPM.6. Where a figure says "up to", it is the top of the IPCC's 5–95% model range, and "interpolated" means the value sits between two of the IPCC's warming levels. Other sources: IPCC 1.5°C report and AR6 Working Group II, NCA4 and NCA5, Zhao et al. 2017, Schlenker &amp; Roberts 2009, Cook et al. 2015, Milly &amp; Dunne 2020, Vecellio et al. 2023, National Research Council 2011, Abatzoglou &amp; Williams 2016, Siirila-Woodburn et al. 2021, First Street Foundation 2022, Kim et al. 2023, NOAA, EPA, USGS and CDC.</p>
+    <p>A research pass in December 2026 checked the warm steps (see <i>reports/Baselines tipping points and degree impacts.md</i>). The +1°F step and the cold steps haven't been checked yet. "Measured here" years come from this repo's NOAA data.</p>
+  </details>
+</div></section>
+
+<section class="band" id="regions"><div class="wrap">
+  <h2>Region by region</h2>
+  <p class="sub hint">The middle of all 300 futures, in °F above 1850–1900. Click a row to chart that region.</p>
+  <div class="scroll"><table id="tbl"></table></div>
+  <div class="btns"><button type="button" id="copy">Copy the highlighted plan as CSV</button><span class="seed" id="copyMsg" style="align-self:center"></span></div>
+  <textarea id="csvBox" class="hidden" readonly aria-label="CSV text"></textarea>
+</div></section>
+
+<section class="band" id="how" style="background:var(--panel)"><div class="wrap">
+  <h2>How the model works</h2>
+  <div class="how">
+    <div>
+      <p><b>Baseline.</b> Every temperature is compared with 1850–1900, the pre-industrial baseline the IPCC and the Paris Agreement use. The repo's NOAA data starts in 1900, so each region is shifted by how much warmer 1900–1929 was than 1850–1900 in Berkeley Earth's state records. That's about 0°F in California and Nevada, 0.2–0.3°F in the rest of the West, 0.5–0.6°F in the East and Central states and 0.8°F in the Northern Plains (0.42°F for the lower 48). Western values before about 1870 rest mostly on distant weather stations, so treat them as rough.</p>
+      <p><b>Starting point.</b> For each region the page fits a straight trend line to 1975–2025. Where that line sits in 2025 is the starting level. How fast the region warmed compared with the whole planet (about 0.36°F, or 0.20°C, per decade) sets how strongly it reacts to future warming.</p>
+      <p><b>Emissions.</b> The world puts out about 41 billion tons of CO₂ a year: about 14.8 from power plants, 3.6 from passenger cars, 4.6 from trucks, ships and planes, 9.2 from industry, 3.0 from buildings, 2.2 from other fossil fuel use and 4.1 from cutting forests. Each plan changes some of these, year by year, out to 2100.</p>
+      <p><b>Warming.</b> Global warming tracks the total CO₂ added, about 0.45°C per 1,000 billion tons (the IPCC's likely range is 0.27–0.63). Other gases add 10–30% on top. Cutting methane removes up to about 0.3°C within a few decades.</p>
+    </div>
+    <div>
+      <p><b>What's random.</b> Every run draws its own climate sensitivity, how fast emissions peak and fall, how strongly each region amplifies warming, delays and partial success for each policy, the small warming bump from cleaner air when fossil fuels stop, tipping-point thresholds, and year-to-year weather sized from each region's own record. All plans share the same draws within a run, so the gaps between them come only from the policies.</p>
+      <p><b>Today's path</b> has emissions rising slowly to a peak between 2027 and 2035, then falling slowly. That's roughly what current policies add up to: about 2.7°C of global warming by 2100.</p>
+      <p><b>Your plan</b> starts as today's path, which already includes the laws in force and the 2025–2026 US rollbacks. Each switch you flip changes emissions from then on, and the model adds up the extra warming or cooling year by year.</p>
+      <p><b>Limits.</b> This is a teaching model, not a full climate model. It has no ocean currents or El Niño cycles, doesn't feed tipping points back into warming, and treats each region's past rate of warming as a guide to its future one.</p>
+    </div>
+  </div>
+  <p class="src">Sources, all approximate: IPCC AR6 WG1 (warming per ton of CO₂), Global Carbon Budget 2024 (total emissions), IEA (sector shares, clean power about 40%), UNEP Global Methane Assessment 2021, Climate Action Tracker (current policies), Berkeley Earth (pre-1900 temperatures). Measured data: climate_data/temperature in the eco-game repo. US law numbers: reports/US climate legislation warming effects.md, which cites Rhodium Group, Princeton REPEAT, Climate Action Tracker, Resources for the Future, EPA, UNEP and others.</p>
+</div></section>
+</main>
+
+<script>
+{
+const RAW = ["1: ME NH VT MA RI CT NY PA NJ DE MD\t1.17\t-0.32\t0.09\t-0.10\t-2.65\t-0.85\t0.55\t-1.56\t0.77\t0.11\t0.28\t0.77\t-0.60\t2.07\t-0.84\t0.77\t-0.35\t-2.34\t-0.18\t1.02\t-0.39\t2.47\t0.82\t-0.28\t-0.99\t0.46\t-1.69\t0.81\t0.46\t0.53\t1.47\t2.62\t1.64\t1.18\t-0.10\t-0.11\t0.36\t1.42\t1.77\t0.73\t-1.32\t1.31\t1.18\t0.00\t0.93\t1.03\t1.77\t0.90\t0.71\t3.27\t0.72\t1.57\t2.08\t3.26\t1.42\t1.36\t0.39\t1.83\t-0.53\t1.89\t0.66\t0.97\t-0.44\t-0.11\t0.84\t0.21\t0.58\t-0.16\t0.41\t0.72\t0.63\t0.94\t-0.14\t2.69\t0.94\t1.82\t0.16\t1.08\t-0.47\t1.29\t0.42\t1.06\t0.66\t2.03\t1.66\t1.29\t1.33\t1.64\t1.07\t0.44\t3.58\t3.35\t0.39\t1.11\t1.27\t1.68\t1.02\t1.03\t4.35\t3.51\t1.39\t2.99\t3.20\t1.01\t1.70\t2.44\t4.06\t2.22\t2.46\t1.66\t3.93\t3.65\t5.00\t2.42\t1.28\t2.42\t4.08\t3.56\t3.09\t2.51\t4.45\t4.33\t3.52\t4.79\t5.01\t2.92","2: WV VA KY TN NC\t1.21\t-1.25\t-0.12\t-0.61\t-1.52\t-0.63\t0.48\t-0.44\t0.61\t0.19\t-0.69\t1.66\t-1.04\t1.26\t-0.38\t-0.16\t-0.01\t-2.44\t0.05\t0.99\t-0.98\t2.78\t1.40\t0.37\t-1.51\t0.96\t-0.51\t1.01\t-0.55\t-0.15\t0.53\t1.79\t1.29\t1.80\t0.57\t0.14\t0.42\t-0.10\t1.60\t1.41\t-1.53\t0.97\t0.30\t0.14\t0.37\t0.46\t1.50\t-0.50\t0.39\t1.74\t-0.22\t0.12\t0.99\t1.68\t1.06\t0.39\t0.67\t0.89\t-1.97\t0.67\t-1.46\t-0.65\t-0.82\t-1.73\t-0.12\t0.00\t-1.49\t-1.12\t-1.26\t-1.41\t-0.14\t0.11\t-0.52\t0.84\t0.32\t0.60\t-1.57\t-0.32\t-1.42\t-1.34\t-0.58\t-1.14\t0.04\t-0.47\t0.10\t0.18\t1.12\t0.65\t-0.79\t-0.65\t2.31\t1.98\t-0.33\t0.04\t0.30\t0.04\t-0.82\t-0.54\t2.65\t1.58\t0.22\t1.03\t1.54\t0.08\t1.05\t1.21\t1.50\t2.12\t0.44\t0.23\t0.66\t1.83\t2.74\t0.00\t-0.61\t1.64\t2.54\t2.50\t1.75\t2.53\t2.20\t1.86\t1.15\t2.53\t3.25\t1.73","3: MS AL GA SC FL\t0.24\t-1.79\t0.04\t-1.09\t-0.81\t-0.44\t-0.08\t0.49\t0.64\t0.33\t-0.89\t1.71\t-0.86\t0.23\t-0.69\t-0.37\t0.02\t-1.48\t0.17\t0.73\t-1.00\t1.98\t1.46\t0.18\t-0.93\t1.29\t-0.34\t1.76\t-0.66\t0.19\t-0.29\t0.63\t0.99\t1.67\t0.20\t0.23\t0.29\t-0.09\t1.00\t0.88\t-1.89\t0.26\t-0.44\t-0.13\t0.20\t0.61\t1.00\t-0.45\t0.50\t1.21\t0.04\t0.40\t0.34\t0.74\t0.79\t0.20\t0.40\t0.71\t-1.67\t0.05\t-1.36\t-0.85\t-0.27\t-1.31\t-0.58\t-0.08\t-1.50\t-0.91\t-1.86\t-1.55\t-0.71\t-0.12\t0.04\t0.05\t0.29\t0.28\t-1.87\t-0.51\t-0.96\t-1.25\t-0.49\t-0.98\t0.49\t-1.48\t-0.18\t0.16\t1.29\t-0.10\t-0.94\t-0.34\t2.07\t1.11\t-0.59\t-0.33\t0.36\t0.12\t-0.67\t-0.20\t2.21\t1.08\t0.23\t0.42\t0.82\t-0.05\t0.51\t0.51\t1.14\t1.48\t0.15\t0.20\t-0.38\t1.18\t1.94\t0.06\t-0.52\t2.06\t2.32\t2.35\t1.61\t2.45\t2.20\t1.32\t1.39\t2.49\t2.58\t1.70","4: TX OK AR LA\t0.52\t-0.05\t-0.06\t-1.85\t-0.23\t-1.40\t-0.79\t0.87\t0.71\t0.75\t0.44\t1.75\t-1.55\t-0.45\t-0.31\t-0.72\t0.35\t-1.32\t0.12\t-0.35\t-0.71\t2.43\t1.10\t0.17\t-1.03\t1.15\t-0.33\t1.66\t-0.15\t-0.70\t0.01\t0.80\t0.13\t2.10\t1.68\t0.42\t0.29\t-0.28\t1.68\t1.45\t-1.50\t0.25\t-0.42\t0.29\t0.33\t0.10\t1.39\t-0.36\t-0.27\t0.07\t-0.02\t0.13\t0.46\t1.25\t2.12\t0.53\t1.23\t0.07\t-1.31\t-0.66\t-1.25\t-1.29\t0.18\t0.29\t0.12\t0.57\t-1.15\t-0.26\t-1.67\t-0.56\t-0.74\t0.09\t-0.22\t-0.37\t-0.03\t-0.65\t-1.62\t0.45\t-1.20\t-2.06\t0.24\t0.17\t-0.19\t-1.60\t-0.12\t-0.43\t1.02\t-0.15\t-0.54\t-1.07\t1.23\t0.56\t-0.39\t-0.97\t0.28\t0.21\t-0.22\t-0.67\t2.46\t1.73\t0.98\t0.84\t0.16\t0.25\t0.64\t1.32\t2.01\t0.77\t0.14\t0.23\t0.50\t1.88\t3.06\t-0.30\t-0.88\t1.28\t2.49\t2.34\t1.03\t0.92\t1.47\t1.19\t1.21\t2.87\t3.33\t2.35","5: OH IN IL MI WI\t1.30\t-0.17\t0.23\t-0.55\t-2.34\t-0.68\t0.71\t-1.14\t1.38\t-0.02\t0.05\t1.52\t-1.70\t1.43\t0.32\t-0.07\t-0.28\t-3.26\t0.20\t1.12\t-0.40\t3.82\t1.67\t0.31\t-2.00\t0.31\t-1.28\t0.63\t0.07\t-1.18\t1.36\t3.91\t0.99\t1.94\t1.36\t0.04\t0.11\t-0.21\t2.49\t1.89\t-0.69\t2.27\t0.81\t-0.29\t1.48\t-0.22\t2.28\t0.22\t0.74\t2.19\t-1.20\t-0.76\t1.61\t2.57\t1.86\t1.48\t0.88\t0.69\t-0.76\t0.85\t-0.33\t0.49\t-0.24\t-0.56\t1.38\t0.32\t-0.37\t-0.54\t0.41\t-0.30\t0.38\t0.76\t-0.99\t2.30\t0.44\t1.16\t-0.66\t0.60\t-1.25\t-1.25\t-0.08\t0.61\t-0.04\t1.28\t0.89\t0.08\t1.61\t3.24\t1.03\t-0.56\t2.64\t2.72\t0.60\t0.09\t0.85\t0.78\t-0.77\t0.21\t4.65\t2.85\t1.38\t2.89\t2.54\t0.73\t1.54\t2.58\t3.32\t2.70\t0.37\t0.57\t2.64\t2.35\t4.84\t0.49\t-1.27\t2.04\t3.91\t3.21\t1.81\t1.29\t2.89\t3.41\t1.47\t3.96\t5.08\t2.41","6: MO KS NE IA\t1.32\t0.74\t-0.56\t-1.16\t-1.00\t-1.17\t-0.21\t-0.26\t1.05\t-0.45\t0.72\t1.28\t-1.89\t0.91\t0.97\t-0.88\t-0.65\t-2.28\t0.62\t-0.19\t-0.32\t3.30\t1.27\t0.41\t-1.91\t0.78\t0.27\t0.30\t0.57\t-1.58\t1.13\t3.51\t0.10\t2.63\t3.39\t0.57\t0.85\t-0.48\t3.00\t2.76\t-0.31\t1.95\t0.35\t0.28\t0.43\t-0.39\t2.59\t0.38\t0.24\t0.26\t-1.40\t-2.06\t0.91\t2.37\t2.88\t0.73\t1.56\t0.22\t-0.49\t-0.02\t-0.99\t-0.61\t0.04\t1.33\t1.08\t0.30\t-0.53\t-0.14\t-0.07\t-0.71\t0.11\t0.33\t-0.79\t0.96\t0.71\t0.17\t0.34\t1.42\t-1.51\t-1.70\t1.19\t1.80\t-0.79\t-0.02\t0.39\t-1.15\t2.03\t2.74\t1.20\t-0.51\t2.09\t1.92\t0.66\t-1.56\t0.87\t0.28\t-1.25\t0.07\t3.05\t2.55\t1.61\t2.08\t1.72\t1.09\t1.39\t2.41\t3.08\t1.83\t-0.55\t-0.23\t1.30\t1.31\t4.69\t-0.09\t-0.69\t2.35\t3.54\t2.88\t0.69\t0.08\t2.07\t2.66\t1.13\t2.97\t4.03\t2.58","7: MN SD ND\t2.02\t1.25\t-0.12\t-1.26\t-1.53\t-0.29\t0.45\t-1.67\t1.52\t-0.90\t1.51\t-0.18\t-1.14\t0.68\t0.88\t0.07\t-2.51\t-3.13\t0.62\t-0.32\t0.23\t3.10\t0.67\t1.12\t-1.46\t0.97\t0.68\t-1.08\t1.48\t-1.66\t1.85\t5.30\t0.32\t1.92\t3.47\t0.40\t-0.76\t-0.65\t2.51\t2.67\t0.99\t2.84\t1.28\t0.35\t1.40\t-0.31\t1.68\t0.64\t0.71\t0.78\t-3.23\t-2.77\t1.52\t2.66\t1.94\t0.42\t0.44\t0.80\t1.43\t0.67\t0.38\t1.76\t0.65\t2.54\t1.17\t-0.90\t-0.66\t0.15\t0.76\t-0.02\t-0.26\t0.16\t-1.38\t2.68\t1.35\t0.53\t1.98\t1.95\t-0.87\t-1.45\t2.05\t3.78\t-0.69\t1.85\t1.82\t-0.70\t2.32\t5.63\t2.91\t0.27\t3.33\t2.96\t1.92\t-0.82\t1.27\t0.89\t-2.06\t1.37\t4.52\t4.17\t2.30\t3.28\t2.44\t2.13\t2.06\t3.62\t4.80\t3.00\t0.21\t0.08\t2.30\t1.83\t5.55\t0.07\t-0.22\t4.15\t5.11\t3.15\t0.85\t-0.77\t3.16\t4.72\t0.88\t3.51\t5.22\t3.33","8: UT CO AZ NM\t1.26\t1.01\t0.52\t-0.91\t0.56\t-0.53\t-0.09\t0.83\t-0.58\t-0.44\t2.14\t0.09\t-1.81\t-1.32\t0.58\t-0.66\t-0.24\t-0.62\t-0.02\t-0.70\t-0.82\t1.59\t-0.03\t-0.82\t-0.66\t0.50\t0.75\t0.84\t0.40\t-0.81\t-0.46\t0.46\t-0.69\t0.48\t3.48\t0.70\t1.36\t0.22\t0.79\t0.96\t1.65\t-0.07\t0.08\t1.62\t-0.61\t0.08\t1.06\t0.48\t-0.26\t-0.51\t1.37\t-0.07\t0.06\t1.05\t2.53\t-0.27\t0.90\t0.43\t1.49\t1.01\t0.45\t0.16\t0.92\t1.39\t-0.81\t-0.01\t0.59\t0.47\t-0.40\t0.80\t0.15\t-0.31\t0.75\t-0.73\t0.51\t-0.97\t0.16\t1.69\t0.76\t-0.40\t1.39\t2.60\t-0.14\t0.38\t-0.25\t0.28\t1.84\t0.63\t1.01\t1.70\t1.23\t0.48\t1.01\t0.31\t2.20\t1.95\t2.39\t1.02\t1.41\t2.14\t2.93\t2.56\t2.03\t3.16\t1.53\t2.40\t2.29\t2.38\t1.24\t1.65\t1.66\t1.41\t3.75\t1.15\t2.80\t3.13\t3.21\t3.93\t3.24\t1.37\t3.48\t3.33\t2.30\t1.94\t3.78\t4.04","9: CA NV\t0.98\t0.59\t-0.41\t-0.77\t0.62\t-0.11\t0.10\t-0.23\t-0.57\t-0.31\t1.08\t-1.50\t-1.36\t-0.84\t0.61\t0.22\t-1.30\t-0.56\t0.17\t-0.19\t-0.43\t1.30\t-0.90\t-0.72\t0.10\t0.62\t2.22\t0.40\t0.90\t0.29\t-0.11\t1.31\t-0.45\t-0.22\t3.39\t0.04\t1.58\t-0.02\t0.24\t1.42\t2.19\t0.10\t0.05\t1.12\t-1.21\t-0.12\t-0.08\t0.60\t-1.21\t-1.03\t1.39\t0.24\t-0.26\t0.65\t1.04\t-0.94\t0.12\t-0.02\t1.98\t1.70\t1.15\t0.93\t0.52\t0.50\t-0.61\t-0.27\t1.10\t0.59\t0.63\t0.67\t0.61\t-0.66\t0.37\t0.37\t0.93\t-0.68\t0.55\t1.20\t0.55\t0.71\t1.27\t2.62\t-0.72\t0.56\t0.55\t0.07\t2.22\t1.48\t1.77\t1.18\t1.06\t1.07\t2.37\t0.20\t1.44\t1.99\t2.61\t1.91\t0.01\t1.32\t2.20\t2.40\t1.88\t2.89\t1.90\t1.69\t1.77\t2.28\t1.72\t1.66\t0.94\t0.56\t2.99\t1.96\t4.30\t3.88\t3.09\t3.34\t3.12\t1.20\t3.54\t3.50\t2.89\t1.12\t3.57\t3.86","10: MT WY\t2.36\t1.23\t-0.29\t-0.88\t0.73\t-0.14\t0.51\t-0.43\t0.40\t-0.86\t2.15\t-1.07\t-1.53\t-0.77\t0.93\t0.39\t-2.58\t-1.50\t0.49\t0.17\t-0.33\t2.02\t-1.06\t0.24\t-1.11\t1.59\t1.69\t-1.08\t0.32\t-1.61\t0.57\t2.53\t-0.41\t1.74\t4.47\t0.60\t0.70\t-0.26\t1.71\t2.57\t2.18\t2.00\t0.21\t0.97\t0.16\t-0.05\t1.64\t0.68\t0.08\t-0.24\t-1.17\t-2.18\t0.67\t2.90\t2.03\t-1.03\t0.84\t0.31\t2.04\t0.22\t0.84\t1.65\t1.07\t2.36\t-0.21\t-0.26\t0.88\t0.92\t-0.01\t0.25\t0.09\t-0.04\t-0.35\t0.64\t1.55\t-0.87\t1.76\t1.55\t-1.11\t-0.17\t1.78\t3.59\t-0.84\t1.13\t0.54\t-1.09\t2.41\t3.31\t3.21\t0.74\t2.08\t2.08\t2.73\t-0.98\t2.56\t1.46\t-0.11\t1.46\t2.95\t3.35\t2.20\t3.18\t1.16\t2.94\t2.37\t2.70\t3.52\t3.41\t0.79\t0.79\t1.51\t1.07\t4.41\t1.78\t1.77\t4.26\t4.02\t2.94\t1.59\t-0.17\t2.79\t3.56\t1.77\t2.56\t4.02\t3.77","11: WA OR ID\t1.32\t0.35\t-0.50\t-0.93\t0.94\t0.05\t0.95\t0.15\t0.03\t-0.69\t0.61\t-1.33\t-0.82\t-1.09\t0.68\t0.98\t-2.28\t-0.41\t0.94\t-0.68\t-0.41\t0.36\t-1.45\t0.09\t-0.11\t1.87\t2.15\t-0.20\t0.54\t-1.11\t-0.52\t0.76\t-0.58\t0.10\t4.09\t-0.25\t0.74\t-0.14\t1.28\t1.97\t2.60\t1.83\t0.17\t0.19\t0.12\t0.51\t0.39\t1.27\t-1.15\t-0.53\t-0.28\t-0.28\t0.12\t1.73\t0.29\t-1.80\t-0.11\t-0.04\t2.94\t0.42\t0.25\t1.49\t0.44\t1.17\t-1.00\t0.80\t1.39\t1.85\t0.72\t0.34\t0.50\t-0.26\t0.01\t0.97\t1.04\t-0.49\t0.28\t0.84\t0.38\t0.66\t0.89\t1.92\t-0.56\t0.94\t-0.65\t-1.83\t1.94\t2.48\t1.90\t0.73\t1.48\t1.45\t3.12\t-0.58\t2.13\t1.86\t0.92\t1.47\t2.35\t1.35\t1.30\t1.74\t1.31\t2.97\t2.44\t1.65\t1.99\t1.89\t0.47\t0.92\t1.28\t0.17\t2.17\t1.61\t3.14\t4.34\t2.92\t1.81\t2.45\t0.99\t2.51\t3.06\t1.75\t2.16\t2.99\t3.67"];
+const NAMES = ["Northeast","Upper South","Southeast","South Central","Great Lakes","Central Plains","Northern Plains","Southwest","California & Nevada","Northern Rockies","Pacific Northwest"];
+const Y0 = 1900, YL = 2025, F0 = 2026, F1 = 2100, NY = F1 - F0 + 1, N = 300, G0 = 1.35, GTREND = 0.020;
+const $ = id => document.getElementById(id);
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const fmt = v => (v < 0 ? "−" : "+") + Math.abs(v).toFixed(1) + "°F";
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+// ---------- measured data and per-region statistics ----------
+// °F to add to data expressed vs 1900–1929 so it reads vs pre-industrial 1850–1900, region by region.
+// Computed from Berkeley Earth state files (Jan 2021 run), simple mean of each region's states (lower 48: +0.42°F).
+// Regions 8–11 (the West) rest mostly on distant stations before ~1870, so treat them as rough.
+const PI_OFF = [0.46, 0.52, 0.49, 0.50, 0.56, 0.61, 0.81, 0.27, 0.01, 0.28, 0.18];
+const REG = RAW.map((line, i) => {
+  const p = line.split("\t");
+  return {id: i + 1, name: NAMES[i], states: p[0].replace(/^\d+:\s*/, "").trim().split(/\s+/).join(", "), v: p.slice(1).map(x => +x + PI_OFF[i])};
+});
+const NR = REG.length;
+REG.forEach(r => {
+  const xs = [], ys = [];
+  for (let y = 1975; y <= YL; y++) { xs.push(y); ys.push(r.v[y - Y0]); }
+  const mx = xs.reduce((a, b) => a + b) / xs.length, my = ys.reduce((a, b) => a + b) / ys.length;
+  let sxy = 0, sxx = 0;
+  xs.forEach((x, i) => { sxy += (x - mx) * (ys[i] - my); sxx += (x - mx) ** 2; });
+  r.slope = sxy / sxx;
+  r.level = my + r.slope * (YL - mx);
+  r.res = ys.map((y, i) => y - (my + r.slope * (xs[i] - mx)));
+  r.sd = Math.sqrt(r.res.reduce((a, b) => a + b * b, 0) / (r.res.length - 2));
+  let c = 0; for (let i = 1; i < r.res.length; i++) c += r.res[i] * r.res[i - 1];
+  r.phi = clamp(c / r.res.reduce((a, b) => a + b * b, 0), 0, 0.6);
+  r.amp = clamp(r.slope / GTREND, 1.3, 3.8);
+});
+let rho = 0, np = 0;
+for (let a = 0; a < NR; a++) for (let b = a + 1; b < NR; b++) {
+  let s = 0; for (let i = 0; i < REG[a].res.length; i++) s += REG[a].res[i] * REG[b].res[i];
+  rho += s / ((REG[a].res.length - 1) * REG[a].sd * REG[b].sd); np++;
+}
+rho = clamp(rho / np, 0.1, 0.85);
+const AVG = {id: 0, name: "US average (lower 48)", states: "mean of the 11 regions", v: REG[0].v.map((_, i) => REG.reduce((a, r) => a + r.v[i], 0) / NR), level: REG.reduce((a, r) => a + r.level, 0) / NR};
+const ALL = [...REG, AVG]; // index NR = average
+const ma10 = arr => arr.map((_, i) => i < 9 ? null : arr.slice(i - 9, i + 1).reduce((a, b) => a + b) / 10);
+ALL.forEach(r => r.ma = ma10(r.v));
+
+// ---------- plans ----------
+const LEVERS = [
+  {k: "ev", name: "Replace gas cars with electric", unit: "%", min: 0, max: 100, step: 5, amt: 100, yr: 2040, note: "Cars, SUVs and pickups put out about 3.6 of the world's 41 Gt of CO₂ a year. EVs still draw power, so a cleaner grid makes this lever stronger."},
+  {k: "clean", name: "Clean electricity (wind, solar, hydro, nuclear)", unit: "%", min: 40, max: 100, step: 5, amt: 90, yr: 2040, note: "About 40% of the world's power is clean today; power plants emit about 14.8 Gt a year."},
+  {k: "fossil", name: "Burn less fossil fuel", unit: "%", min: 0, max: 100, step: 5, amt: 50, yr: 2040, note: "Cuts coal, oil and gas use across every sector compared with what it would have been."},
+  {k: "forest", name: "Stop deforestation and plant trees", unit: " Gt", min: 0, max: 5, step: 0.5, amt: 3, yr: 2035, note: "Ends the 4.1 Gt a year from cutting forests. Amount is the CO₂ new trees pull out each year once grown (about 10 years after)."},
+  {k: "methane", name: "Cut methane (gas leaks, farms, landfills)", unit: "%", min: 0, max: 70, step: 5, amt: 45, yr: 2035, note: "Methane traps heat strongly but fades in about a decade, so cuts act fast."},
+  {k: "capture", name: "Machines that pull CO₂ from the air", unit: " Gt", min: 0, max: 10, step: 0.5, amt: 2, yr: 2050, note: "Direct air capture removes this much CO₂ a year by the target year. Today it removes almost none."}
+];
+const LI = Object.fromEntries(LEVERS.map((l, i) => [l.k, i]));
+const SC = [
+  {k: "current", name: "Today's path", L: {}},
+  {k: "cars", name: "No gas cars by 2040", L: {ev: [100, 2040]}},
+  {k: "fossil", name: "Fossil fuels −50%", L: {fossil: [50, 2040]}},
+  {k: "renew", name: "90% clean power", L: {clean: [90, 2040]}},
+  {k: "forest", name: "Forests and trees", L: {forest: [3, 2035]}},
+  {k: "methane", name: "Methane −45%", L: {methane: [45, 2035]}},
+  {k: "all", name: "Everything combined", L: {ev: [100, 2040], clean: [90, 2040], fossil: [50, 2040], forest: [3, 2035], methane: [45, 2035], capture: [2, 2050]}},
+  {k: "plan", name: "Your plan", L: {}}
+];
+SC.forEach((s, i) => s.c = "var(--c" + i + ")");
+const SK = Object.fromEntries(SC.map(s => [s.k, s]));
+
+// ---------- real US laws (numbers from reports/US climate legislation warming effects.md) ----------
+// Each law: change in US emissions vs today's path, Gt CO2(e)/yr. pts = shape (0..1 of peak) by year; lo..hi = peak range;
+// end = last modeled year (after it the cut continues or stops, per the switch). undo = ticking it reverses the listed change.
+const CUR = [[2025, 0.18], [2030, 0.225], [2035, 0.305], [2040, 0.335], [2050, 0.35]]; // today's US path, share below 2005 (report midpoints)
+const ipol = (pts, y) => { if (y < pts[0][0]) return 0; for (let i = 1; i < pts.length; i++) if (y <= pts[i][0]) { const [a, va] = pts[i - 1], [b, vb] = pts[i]; return va + (vb - va) * (y - a) / (b - a); } return pts[pts.length - 1][1]; };
+const GROUPS = ["", "United States: the climate law cut in 2025", "United States: rollbacks of 2025–2026", "United States: proposed in Congress, never passed", "United States: state and future federal action", "For scale",
+  "World treaties and pledges", "European Union", "China", "India", "Brazil"];
+const GORDER = [6, 7, 8, 9, 10, 1, 2, 3, 4, 5];
+const GFILT = {0: "us", 1: "us", 2: "us", 3: "us", 4: "us", 5: "us", 6: "world", 7: "eu", 8: "cn", 9: "in", 10: "oth"};
+const R30 = [[2023, 0], [2030, 1]];
+const LAWS = [
+  {g: 1, k: "ira", name: "Inflation Reduction Act, as first written", st: "Enacted 2022 · mostly cut in 2025", what: "All its clean energy credits and programs together. Models: 0.44–0.66 Gt a year less by 2030, about 40% below 2005 instead of 30%.", pts: R30, lo: -0.44, hi: -0.66, end: 2030, act: "Restore"},
+  {g: 2, k: "rollall", name: "All federal rollbacks together", st: "Mostly enacted or final", what: "Climate Action Tracker: US emissions 0.6–1.0 Gt a year higher by 2030, 20–25% below 2005 instead of 30–40%.", pts: [[2025, 0], [2030, 1]], lo: 0.6, hi: 1.0, end: 2035, act: "Undo", undo: true},
+  {g: 2, k: "paris", name: "Dropping the Paris pledge", st: "Withdrawal took effect Jan 27, 2026", what: "Gap between today's path and the old US pledge: 50–52% below 2005 by 2030 and 61–66% by 2035 (the 2035 figure is unverified).", pts: [[2026, 0], [2030, 0.83], [2035, 1]], lo: 2.0, hi: 2.4, end: 2035, act: "Undo", undo: true},
+  {g: 3, k: "wm", name: "Waxman-Markey cap-and-trade (2009), if passed now", st: "Passed the House 219–212 · died in the Senate", what: "Cap on 85% of emissions: 42% below 2005 by 2030, 83% by 2050. Illustrative: the cap compared with today's path; offsets could make real cuts smaller (low end).", pts: [[2027, 0], [2030, 0.41], [2050, 1]], lo: -1.9, hi: -3.1, end: 2050, act: "Pass"},
+  {g: 3, k: "eicda", name: "Carbon fee and dividend (EICDA)", st: "Committee only (2019, 2021, 2023)", what: "$15 per ton, rising $10 a year, with all the money returned to people as checks. Modeled 36–38% below 2005 by 2030. Illustrative.", pts: [[2027, 0], [2030, 1]], lo: -0.7, hi: -1.2, end: 2030, act: "Pass"},
+  {g: 3, k: "bs", name: "Baker-Shultz carbon dividends plan", st: "Plan, never a bill", what: "$40 per ton carbon tax with dividends. Modeled 41–47% below 2005 by 2035. Illustrative.", pts: [[2027, 0], [2035, 1]], lo: -0.39, hi: -1.37, end: 2035, act: "Pass"},
+  {g: 3, k: "ces", name: "80% clean electricity by 2030 (CLEAN Future Act)", st: "Committee only (2021)", what: "Clean electricity standard: 80% by 2030, 100% by 2035. A similar standard avoids about 30 Gt over 2030–2060.", pts: [[2026, 0], [2030, 1]], lo: -1.0, hi: -1.0, end: 2060, act: "Pass"},
+  {g: 4, k: "states", name: "Stronger state and local action", st: "Possible path (University of Maryland study)", what: "States push the US from 35% to 44% below 2005 by 2035, mostly through clean power.", pts: [[2026, 0], [2035, 1]], lo: -0.585, hi: -0.585, end: 2035, act: "Add", on: "Happens", off: "Doesn't happen"},
+  {g: 4, k: "fed", name: "Federal climate policy returns after 2028", st: "Hypothetical", what: "On top of state action, renewed federal policy reaches 56% below 2005 by 2035.", pts: [[2029, 0], [2035, 1]], lo: -0.78, hi: -0.78, end: 2035, act: "Add", on: "Happens", off: "Doesn't happen"},
+  {g: 5, k: "zero", name: "US emissions drop to zero today", st: "Upper limit, not a real proposal", what: "Every ton the US would emit on today's path, removed. No US law can do more than this.", fn: y => -6.5 * (1 - ipol(CUR, y))},
+  // ---- world: Gt CO2e/yr of world emissions vs today's path, or (dt) °C of global warming for short-lived gases ----
+  {g: 6, k: "kigali", name: "Kigali Amendment: worldwide HFC phase-down", st: "In force since 2019 · ratified by 160+ countries", what: "Cuts HFC refrigerant gases about 80–85% by the late 2040s. WMO and UNEP: it avoids 0.3–0.5°C of global warming by 2100. Switch it off to see the world abandon it.", dt: true, pts: [[2025, 0.05], [2050, 0.35], [2075, 0.7], [2100, 1]], lo: -0.3, hi: -0.5, end: 2100},
+  {g: 6, k: "paris_ndc", name: "Paris Agreement: every country meets its 2035 pledge", st: "Pledges (NDCs), not laws · new round submitted 2025", what: "The new pledges add up to world emissions about 10% below 2019 by 2035, where today's policies leave them roughly flat (UN synthesis, 2025). The gap is about 4–8 Gt CO₂e a year.", pts: [[2025, 0], [2035, 1]], lo: -4, hi: -8, end: 2035, act: "Meet", on: "Met", off: "Not met"},
+  {g: 6, k: "netzero", name: "Every national net-zero target met", st: "Pledged by about 140 countries · few written into law", what: "Countries covering most of the world's emissions aim for net zero between 2045 and 2070. Climate Action Tracker: meeting them all cuts 2100 warming from about 2.7°C to about 2.1°C.", pts: [[2025, 0], [2030, 0.1], [2040, 0.4], [2050, 0.75], [2060, 1]], lo: -20, hi: -28, end: 2100, act: "Meet", on: "Met", off: "Not met"},
+  {g: 6, k: "methpledge", name: "Global Methane Pledge: 30% less by 2030", st: "Signed by 150+ countries, 2021 · not binding", what: "Cuts human-caused methane 30% below 2020 by 2030. Methane fades within about 12 years, so cuts act fast: about 0.2°C less global warming by 2050 (UNEP and the Climate and Clean Air Coalition).", dt: true, pts: [[2025, 0], [2030, 0.6], [2050, 1]], lo: -0.15, hi: -0.25, end: 2100, act: "Meet", on: "Met", off: "Not met"},
+  {g: 6, k: "cop28", name: "COP28 deal: triple renewables, double efficiency by 2030", st: "Agreed by nearly 200 countries, Dubai 2023 · not binding", what: "Triple the world's renewable power capacity and double the yearly rate of energy-efficiency gains by 2030, and 'transition away from fossil fuels'. Modeled as 4–7 Gt CO₂ a year less by 2030 than today's policies.", pts: [[2025, 0], [2030, 1]], lo: -4, hi: -7, end: 2030, act: "Meet", on: "Met", off: "Not met"},
+  {g: 6, k: "forests", name: "Glasgow forest pledge: end deforestation by 2030", st: "Signed by 140+ countries, 2021 · far off track", what: "Halt and reverse forest loss by 2030. Clearing forests releases about 4 Gt CO₂ a year, and tropical forest loss has not fallen anywhere near fast enough to meet it.", pts: [[2025, 0], [2030, 1]], lo: -2.5, hi: -4, end: 2030, act: "Meet", on: "Met", off: "Not met"},
+  {g: 6, k: "imo", name: "IMO Net-Zero Framework for shipping", st: "Approved in draft April 2025 · final vote postponed Oct 2025", what: "A clean-fuel standard and carbon price for ships, aiming for net zero around 2050. Shipping emits about 1 Gt CO₂e a year, nearly 3% of the world's total.", pts: [[2027, 0], [2050, 1]], lo: -0.7, hi: -1.0, end: 2050, act: "Adopt", on: "Adopted", off: "Not adopted"},
+  {g: 6, k: "carbonfloor", name: "International carbon price floor", st: "IMF proposal, 2021 · never negotiated", what: "Minimum carbon prices of $25, $50 or $75 a ton for the biggest emitters, depending on income. Illustrative: 4–8 Gt a year less by 2030.", pts: [[2027, 0], [2030, 1]], lo: -4, hi: -8, end: 2035, act: "Adopt", on: "Adopted", off: "Not adopted"},
+  {g: 7, k: "eu_all", name: "EU Climate Law and Fit for 55, all together", st: "In force · Climate Law 2021, package adopted 2023", what: "Binding cut of 55% below 1990 by 2030 and climate neutrality by 2050, delivered by the Emissions Trading System, a carbon price on heating and road fuel, zero-emission new cars from 2035, a carbon border tax and methane rules. Repealing them all: roughly 0.9–1.6 Gt a year more by 2040.", pts: [[2025, 0], [2030, 0.5], [2040, 1]], lo: -0.9, hi: -1.6, end: 2050},
+  {g: 8, k: "cn_re", name: "Renewable Energy Law (2005) and Energy Law (2025)", st: "In force", what: "Guarantees grid access and purchase of wind and solar power. China now builds more than half of the world's new wind and solar each year. Without these laws: roughly 1–3 Gt a year more by 2040.", pts: [[2025, 0], [2040, 1]], lo: -1, hi: -3, end: 2050},
+  {g: 8, k: "cn_ndc35", name: "2035 pledge: 7–10% below peak", st: "Announced Sept 2025", what: "China's first absolute cut: net emissions 7–10% below their peak by 2035, with 3,600 GW of wind and solar. Analysts expect current policies to get close, so the extra cut is small and uncertain.", pts: [[2025, 0], [2035, 1]], lo: 0, hi: -1.5, end: 2035, act: "Meet", on: "Met", off: "Not met"},
+  {g: 8, k: "cn_2060", name: "Carbon neutrality before 2060", st: "Pledged 2020 · in national plans, not a law", what: "Peak CO₂ before 2030 and reach carbon neutrality before 2060. China emits about 30% of the world's CO₂, so this is the largest single pledge.", pts: [[2030, 0], [2040, 0.35], [2050, 0.75], [2060, 1]], lo: -9, hi: -13, end: 2100, act: "Meet", on: "Met", off: "Not met"},
+  {g: 9, k: "in_2070", name: "Net zero by 2070", st: "Pledged 2021 · not in law", what: "India emits about 7% of the world's greenhouse gases and its emissions are still rising with its economy, so the cuts come late but grow large.", pts: [[2035, 0], [2050, 0.35], [2070, 1]], lo: -4, hi: -7, end: 2100, act: "Meet", on: "Met", off: "Not met"},
+  {g: 10, k: "br_forest", name: "Forest Code enforcement and Amazon plan (PPCDAm)", st: "In force · Amazon clearing roughly halved 2022–2024", what: "Satellite monitoring, fines and protected areas, aiming for zero illegal deforestation by 2030. If enforcement collapsed, clearing could return to 2019–2022 levels.", pts: [[2025, 0], [2030, 1]], lo: -0.4, hi: -0.9, end: 2050},
+];
+const LK = Object.fromEntries(LAWS.map(l => [l.k, l])), LIDX = Object.fromEntries(LAWS.map((l, i) => [l.k, i]));
+// switches that count the same tons: turning one on switches the other back to today
+const CARBON = ["wm", "eicda", "bs"], OVP = [["paris", "rollall"], ["fed", "rollall"], ["fed", "paris"], ["forests", "br_forest"], ["cn_2060", "cn_ndc35"]];
+["rollall", "paris", "fed"].forEach(o => OVP.push([o, "ira"]));
+CARBON.forEach((a, i) => CARBON.slice(i + 1).forEach(b => OVP.push([a, b])));
+["paris_ndc", "cop28", "cn_2060", "cn_ndc35", "in_2070", "carbonfloor"].forEach(c => OVP.push(["netzero", c]));
+["cn_ndc35", "cn_2060", "in_2070", "cop28", "carbonfloor"].forEach(c => OVP.push(["paris_ndc", c]));
+const COVER = {}; // no package parts left: each switch stands alone
+const overlaps = (a, b) => OVP.some(([x, y]) => (x === a && y === b) || (x === b && y === a));
+
+// ---------- what each degree could mean (US-average °F above pre-industrial 1850–1900; upper end of published ranges) ----------
+const DEG = [
+  {t: 12, h: "The far edge of what models show for 2100", b: [
+    ["Life", "At about 5°C of global warming, the IPCC puts up to 48% of land species at very high risk of extinction."],
+    ["Coasts", "Under very high emissions, sea-level rise approaching 2 m (6.5 ft) by 2100 and 5 m (16 ft) by 2150 can't be ruled out, because nobody knows how fast the ice sheets can break up (IPCC). NOAA's High scenario already has 2 m of global rise by 2100."],
+    ["Food", "With farms where they are today, US corn, soybean and cotton yields fall by about two-thirds to four-fifths by late this century in the fastest-warming scenario (Schlenker & Roberts 2009)."],
+    ["Heat", "The hottest days in the interior warm 1.5 to 2 times as fast as the world, roughly 13–18°F above pre-industrial (IPCC)."]]},
+  {t: 11, h: "Farming as we know it breaks down in the hottest regions", b: [
+    ["Food", "World corn yields fall about a third and US corn nearly half, if losses of 7.4% per 1°C of global warming (10.3% for the US) hold, before any adaptation or benefit from extra CO₂ (Zhao et al. 2017)."],
+    ["Heat", "Days above the temperatures where yields start falling fast (84°F for corn, 86°F for soybeans, 90°F for cotton) become routine across the South and Plains."],
+    ["Water", "If Colorado River flow keeps dropping about 9% for every 1°C the basin warms (Milly & Dunne 2020), it shrinks by roughly 40% or more."]]},
+  {t: 10, h: "The once-rare becomes routine", b: [
+    ["Heat", "A heat wave that used to come once in 50 years comes about 39 times as often and runs about 9.5°F hotter. A once-a-decade heat wave arrives nearly every year (IPCC, 4°C)."],
+    ["Rain", "The heaviest once-a-decade downpours come up to 3.6 times as often and drop about 30% more rain, so floods reach places that never flooded before."],
+    ["Drought", "Crop-killing droughts come about 4 times as often, and up to 7, in drying regions, which include the western and central US (IPCC)."],
+    ["Work", "Extreme heat costs almost 2 billion US work hours a year, about $160 billion in wages (NCA4, high emissions, 2090)."]]},
+  {t: 9, h: "Dust Bowl conditions return and last for decades", b: [
+    ["Water", "The Southwest, and on most measures the Central Plains, face at least 80% odds of a 35-year megadrought in 2050–2099, drier than the worst medieval megadroughts of 1100–1300. Historical odds were under 12% (Cook et al. 2015, high emissions)."],
+    ["Life", "Up to 39% of land species face very high extinction risk at 4°C of global warming (IPCC)."],
+    ["Food", "World corn harvests fall more than a quarter, and US corn nearly 40%, below what a pre-industrial climate would give, without adaptation (Zhao et al. 2017)."]]},
+  {t: 8, h: "The West's snowpack fails for years at a time", b: [
+    ["Snow", "Under high emissions, low-to-no-snow winters arrive a decade at a time in California by the 2060s and across the West by the 2070s (Siirila-Woodburn et al. 2021). About 40 million people rely on the Colorado River, which starts as mountain snow."],
+    ["Heat", "A heat wave that used to come once in 50 years comes about 30 times as often and runs about 8°F hotter (IPCC, interpolated)."]]},
+  {t: 7, h: "Dangerous humid heat reaches the big cities", b: [
+    ["Heat", "Humid heat beyond what young, healthy people can stand for long (a wet-bulb temperature of about 88°F) starts to reach from Florida to New York and from Houston to Chicago (Vecellio et al. 2023, at 3°C)."],
+    ["Coasts", "US seas rise about 2–3 feet by 2100, up to about 4 feet in the high case, and more where the Gulf Coast is sinking. High-tide flooding becomes routine in Gulf and Atlantic towns."],
+    ["Life", "Up to 29% of land species face very high extinction risk at 3°C of global warming (IPCC)."]]},
+  {t: 6, h: "About where today's world policies lead by 2100", b: [
+    ["Heat", "A once-a-decade heat wave from the old climate comes about 6–7 times as often, and a once-in-50-year one about 20 times as often (IPCC, interpolated)."],
+    ["Drought", "Farm-damaging droughts come about 3 times as often in drying regions, and up to 6 times. Even with moderate emissions, the odds of a Southwest and Plains megadrought this century top 60% (NASA)."],
+    ["Food", "World corn yields end up about a fifth lower, and US corn about a quarter lower, than in a pre-industrial climate, without adaptation or CO₂ benefits (Zhao et al. 2017)."]]},
+  {t: 5, h: "Coral reefs are essentially gone", b: [
+    ["Oceans", "More than 99% of warm-water coral reefs, Florida's included, are lost at 2°C (IPCC). The Global Tipping Points Report 2025 judged reefs already past their tipping point at about 1.2°C."],
+    ["Heat", "First Street Foundation (2022) projected that by 2053, under moderate emissions, about 107 million Americans in 1,023 counties would face at least one day a year above a 125°F heat index, up from 8 million in 2023."],
+    ["Fire", "Area burned in many western forests grows 2–4 times for each 1°C of global warming, and 4–7 times in parts of Colorado, New Mexico and Arizona (National Research Council 2011)."],
+    ["Ice", "The Arctic Ocean is ice-free in September at least one year in ten (IPCC), possibly starting in the 2030s (Kim et al. 2023)."],
+    ["Life", "18% of insects, 16% of plants and 8% of vertebrates lose more than half their range (IPCC)."]]},
+  {t: 4, h: "Past the Paris Agreement's 1.5°C line", b: [
+    ["Heat", "A heat wave that used to come once in 50 years comes about 10–11 times as often and runs about 4°F hotter (IPCC: 8.6 times at 1.5°C, 13.9 at 2°C)."],
+    ["Oceans", "Warm-water coral reefs decline by a further 70–90% or more (IPCC)."],
+    ["Coasts", "NOAA expects damaging high-tide flooding along US coasts more than 10 times as often in 2050 as today. The 10–12 inches of rise expected by 2050 are locked in whatever happens to emissions."]]},
+  {t: 3, h: "Roughly where the US is now", b: [
+    ["Heat", "A once-a-decade heat wave from the pre-industrial climate now comes about 3.5 times as often. In 2023, heat was listed on 2,325 US death certificates, a record, and studies of excess deaths put the real toll near 11,000."],
+    ["Oceans", "On July 24, 2023, water in Manatee Bay near Key Largo hit 101.1°F, possibly a world record for seawater, while reefs across the Florida Keys bleached."],
+    ["Seasons", "The frost-free growing season is more than two weeks longer than in the early 1900s (EPA)."]]},
+  {t: 2, h: "The warming gets hard to miss", b: [
+    ["Fire", "Human-caused warming nearly doubled the western forest area burned from 1984 to 2015, about 4.2 million extra hectares (Abatzoglou & Williams 2016)."],
+    ["Heat", "Once-a-decade heat waves come more than twice as often as in the pre-industrial climate (IPCC)."],
+    ["Ice", "By 2015 only 26 of Glacier National Park's named glaciers were still big enough to count (over 25 acres), and every one had shrunk since 1966, some by more than 80% (USGS)."]]},
+  {t: 1, h: "Natural swings still hide most of the signal", b: [
+    ["Seasons", "Springs come a little earlier and lake ice forms later, but one cold year can still hide the trend for a while."],
+    ["Weather", "A year this warm wasn't unusual even in the 1930s to 1950s, when drought drove the Dust Bowl."]]},
+  {t: 0, h: "The pre-industrial normal (1850–1900)", b: [
+    ["Coasts", "Global sea level was about 8–9 inches lower than today, and US coasts have risen 10–12 inches since 1920 alone."],
+    ["Baseline", "The early 1900s were only about 0.4°F warmer across the lower 48: no warmer in California and Nevada, and about 0.8°F warmer in the Northern Plains (Berkeley Earth)."],
+    ["Snow", "Snowpack, river flows and lake ice followed the patterns that farms, cities and dams were later built around."]]},
+  {t: -1, h: "A cold year, like 1912 or 1917", b: [
+    ["Winter", "Harsher winters with more blizzards and ice storms, like the brutal winter of 1917–18, when coal ran short across the Northeast."],
+    ["Energy", "Heating bills jump, and in a year like this cold causes more weather deaths than heat."]]},
+  {t: -2, h: "Colder than any year since records began in 1900", b: [
+    ["Food", "Late spring and early fall frosts shorten the growing season and damage crops across the North."],
+    ["Winter", "Harbors and rivers stay frozen longer, and lake-effect snow buries Great Lakes cities."]]},
+  {t: -3, h: "Year Without a Summer territory", b: [
+    ["History", "In 1816, after a giant volcanic eruption, New England had snow in June and frost in every month. Corn crops failed and many farm families left for the West. Those were New England's summer conditions; the drop in the national yearly average was smaller."],
+    ["Food", "Crop failures sent food prices soaring. Before modern farming and trade, years like this meant hunger."]]}
+];
+// ---------- climate tipping points: global °C above pre-industrial, best estimate and range ----------
+// Armstrong McKay et al. 2022 (Science, Table 1), updated from the Global Tipping Points Report 2025 for coral reefs,
+// the Amazon's low end and the subpolar gyre. AMOC best 3.0 is a blend of GTR 2025 (~2°C) and AM2022 (4°C) that
+// matches Drijfhout et al. 2025's model shutdown rates. slow: ice sheets must stay past the threshold (30-year mean).
+const TIP = [
+  {k: "coral", s: "coral reefs", n: "Warm-water coral reefs pass their tipping point", c: 1.2, lo: 1.0, hi: 1.5, ts: "about 10 years", us: "Probably already past at today's warming, says the Global Tipping Points Report 2025. Reefs off Florida, Hawaii and Puerto Rico break storm waves and feed fishing and tourism. They shrink to remnants unless warming is brought back toward 1°C."},
+  {k: "gris", s: "the Greenland ice sheet", slow: 1, n: "Greenland ice sheet collapses", c: 1.5, lo: 0.8, hi: 3.0, ts: "about 10,000 years, faster the further warming overshoots", us: "Locks in up to about 7 m (23 ft) of global sea-level rise over thousands of years. Once collapse is committed, cooling back a little won't regrow the ice, though an overshoot of a few decades may not commit it."},
+  {k: "wais", s: "the West Antarctic ice sheet", slow: 1, n: "West Antarctic ice sheet collapses", c: 1.5, lo: 1.0, hi: 3.0, ts: "about 2,000 years", us: "About 3.3 m (11 ft) of global sea-level rise, and about a quarter more on US coasts because of how gravity spreads the water. A 2026 study found Thwaites and Pine Island glaciers may already be near their thresholds."},
+  {k: "perma", s: "abrupt permafrost thaw", n: "Permafrost thaws abruptly across wide areas", c: 1.5, lo: 1.0, hi: 2.3, ts: "about 200 years", us: "Ground in Alaska slumps under roads, pipelines and villages. Sudden thaw adds about half again to the carbon that slow thaw releases."},
+  {k: "lab", s: "the subpolar gyre", n: "Ocean mixing south of Greenland shuts down", c: 1.5, lo: 1.1, hi: 3.8, ts: "about 10 years", us: "Deep water stops forming in the Labrador and Irminger Seas. The North Atlantic region cools by about 2–3°C, the jet stream shifts north and Europe gets more weather extremes."},
+  {k: "glac", s: "mountain glaciers", n: "Mountain glaciers are lost", c: 2.0, lo: 1.5, hi: 3.0, ts: "about 200 years", us: "Glacier National Park's named glaciers lost a third of their area from 1966 to 2015 and are expected to be nearly gone by 2100. The Cascades and Alaska follow, and rivers lose their cold late-summer meltwater."},
+  {k: "easb", s: "East Antarctic basins", slow: 1, n: "Low-lying East Antarctic basins collapse", c: 3.0, lo: 2.0, hi: 6.0, ts: "about 2,000 years", us: "The Wilkes, Aurora and Recovery basins add several metres of sea-level rise over thousands of years."},
+  {k: "amoc", s: "the Atlantic overturning circulation", n: "The Atlantic overturning circulation (AMOC) tips toward collapse", c: 3.0, lo: 1.4, hi: 8.0, ts: "50–100 years to wind down", us: "Weakening alone adds 6–8 inches of extra sea-level rise at Boston, New York and Washington by 2100. In one model, full collapse adds up to about 3 feet along the North Atlantic. Northern Europe cools sharply and tropical rain belts shift south."},
+  {k: "amaz", s: "the Amazon", n: "The Amazon rainforest dies back", c: 3.5, lo: 1.5, hi: 6.0, ts: "about 100 years", us: "Much of the rainforest turns to degraded forest or savanna, releasing 30–75 billion tons of carbon and adding 0.1–0.2°C of global warming. Clearing the forest lowers the threshold."},
+  {k: "boreal", s: "southern boreal forests", n: "Southern boreal forests die off", c: 4.0, lo: 1.4, hi: 5.0, ts: "about 100 years", us: "Spruce and fir in interior Alaska and along the northern edge of the lower 48 give way to grassland and scrub after fire and drought. Open land reflects more sunlight, so worldwide this slightly cools the planet."},
+  {k: "permc", s: "carbon-rich permafrost", n: "Carbon-rich permafrost collapses", c: 4.0, lo: 3.0, hi: 6.0, ts: "about 50 years", us: "Ice-rich ground in Siberia and Alaska thaws from within and releases carbon and methane, adding about 0.2–0.4°C of global warming. That is a strong feedback, but not a runaway one."},
+  {k: "tund", s: "forest spreading into the tundra", n: "Forest spreads north into the tundra", c: 4.0, lo: 1.5, hi: 7.2, ts: "about 100 years", us: "Trees move into Alaska's tundra. Dark forest soaks up more sunlight than snow-covered tundra, adding about 0.14°C of global warming and more locally."},
+  {k: "asi", s: "Arctic winter sea ice", n: "Arctic winter sea ice disappears", c: 6.3, lo: 4.5, hi: 8.7, ts: "about 20 years", us: "The Arctic Ocean stays open all year, changing Alaska's coast, weather and wildlife and adding about 0.6°C of global warming."},
+  {k: "eais", s: "the East Antarctic ice sheet", slow: 1, n: "East Antarctic ice sheet collapses", c: 7.5, lo: 5.0, hi: 10.0, ts: "more than 10,000 years", us: "The largest ice sheet on Earth holds about 50 m (160 ft) of sea level. Warming held above 5°C for centuries could commit most of it."}
+];
+const NT = TIP.length;
+// two-piece triangle: most likely at the best estimate, with half the chance on each side of it
+const tri = (u, lo, c, hi) => u < 0.5 ? lo + (c - lo) * Math.sqrt(2 * u) : hi - (hi - c) * Math.sqrt(2 * (1 - u));
+const DMIN = -3, DMAX = 12;
+const KF = AVG.level / G0; // °F of US-average warming per °C of world warming, both vs pre-industrial, in 2025
+const degOf = v => clamp(Math.round(v), DMIN, DMAX);
+const DK = Object.fromEntries(DEG.map(d => [d.t, d]));
+
+// ---------- saved viewer state ----------
+const STORE = "eco-climate-futures-v3";
+// st.laws = bills whose switch is flipped away from today (repealed, restored, undone or passed). Example plan: Biden-era laws plus a carbon fee.
+let st = {region: NR, focus: "current", show: {current: 1, cars: 1, fossil: 1, renew: 1, forest: 0, methane: 0, all: 1, plan: 1}, year: 2100, laws: ["netzero", "rollall"], view: "temp"};
+try { const s = JSON.parse(localStorage.getItem(STORE)); if (s && Array.isArray(s.laws)) st = Object.assign(st, s); } catch (e) {}
+st.laws = st.laws.filter(k => LK[k]); // drop switches that no longer exist
+const save = () => { try { localStorage.setItem(STORE, JSON.stringify(st)); } catch (e) {} linkPush(); };
+// Raspberry Pi: ?kiosk = full-screen touch layout; the pi-link meta tag (added by pi_app/server.py) = keep every open copy in sync
+const KIOSK = new URLSearchParams(location.search).has("kiosk");
+const LINK = {on: false, applying: false, id: Math.random().toString(36).slice(2), t: 0, screen: null};
+const SHARED = ["region", "focus", "show", "year", "laws", "view", "seed"];
+const realOn = l => !l.act || !!l.undo;                 // switch position today: laws in force and rollbacks are on
+const flipSign = l => realOn(l) ? -1 : 1;               // flipping a law that is on removes its effect; flipping one that is off adds it
+const lawItems = () => st.laws.map(k => LK[k]).filter(l => l && !l.info && !l.fn).map(l => [l, flipSign(l)]);
+const planL = () => { const L = {}, us = lawItems(); if (us.length) L.us = us; return L; };
+const PRESETS = {today: [], pledges: ["netzero", "methpledge", "forests"], strong: ["netzero", "methpledge", "forests", "imo", "rollall", "eicda", "ces", "states"],  repeal: ["kigali", "eu_all", "cn_re", "br_forest"]};
+const WORDS = {0: ["In force", "Repealed"], 1: ["Restored", "Stays cut"], 2: ["In effect", "Undone"], 3: ["Passed", "Not passed"], 4: ["In force", "Repealed"], 6: ["In force", "Repealed"], 7: ["In force", "Repealed"], 8: ["In force", "Repealed"], 9: ["In force", "Repealed"], 10: ["In force", "Repealed"]};
+const words = l => l.on ? [l.on, l.off] : WORDS[l.g];
+function lawShape(l, y) { if (l.fn) return l.fn(y); if (y > l.end) y = l.end; /* a law's cut holds at its end-year level through 2100 */ return ipol(l.pts, y); }
+const lawPeak = (l, p) => l.fn ? 1 : l.lo + (l.hi - l.lo) * p.lawU[LIDX[l.k]];
+let LCUM = {};
+// Gt laws act through cumulative emissions; dt laws (short-lived gases) shift warming directly, so they use the shape itself
+function lawCum() { LCUM = {}; LAWS.forEach(l => { if (l.info) return; const c = new Float64Array(NY); let s = 0; for (let i = 0; i < NY; i++) { const v = lawShape(l, F0 + i); s += v; c[i] = l.dt ? v : s; } LCUM[l.k] = c; }); }
+
+// ---------- random futures ----------
+function rng(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+let runs = [], seed = 0;
+function makeRuns(sd) {
+  const R = rng(sd), U = (a, b) => a + (b - a) * R();
+  const Z = () => Math.sqrt(-2 * Math.log(1 - R())) * Math.cos(2 * Math.PI * R());
+  runs = [];
+  for (let k = 0; k < N; k++) {
+    const p = {tcre: clamp(0.45 + 0.1 * Z(), 0.27, 0.7), f: U(0.1, 0.3), aer: U(0.05, 0.25), g1: U(0, 0.008), peak: U(2027, 2035), dec: U(0.003, 0.013),
+      land: U(0.005, 0.02), meth: U(0.2, 0.32), ampAll: 1 + 0.1 * Z(), ampR: REG.map(() => 1 + 0.08 * Z()),
+      delay: LEVERS.map(() => U(0, 4)), eff: LEVERS.map(() => U(0.8, 1)), lawU: LAWS.map(() => R()), noise: new Float32Array(NY * NR)};
+    const prev = REG.map(r => r.res[r.res.length - 1]);
+    for (let i = 0; i < NY; i++) {
+      const zc = Z();
+      REG.forEach((r, j) => {
+        const z = Math.sqrt(rho) * zc + Math.sqrt(1 - rho) * Z();
+        prev[j] = r.phi * prev[j] + Math.sqrt(1 - r.phi ** 2) * r.sd * z;
+        p.noise[i * NR + j] = prev[j];
+      });
+    }
+    p.tip = TIP.map(t => tri(R(), t.lo, t.c, t.hi));
+    runs.push(p);
+  }
+}
+const E0 = {power: 14.8, cars: 3.6, trans: 4.6, ind: 9.2, bld: 3.0, oth: 2.2, land: 4.1};
+function ramp(y, T, d) { const t = clamp((y - YL) / Math.max(1, T + d - YL), 0, 1); return t * t * (3 - 2 * t); }
+function globalPath(p, L) {
+  const G = new Float64Array(NY), lv = (k, y, extra = 0) => L[k] ? ramp(y, L[k][1] + extra, p.delay[LI[k]]) * p.eff[LI[k]] : 0;
+  let cum = 0, cumUS = 0;
+  for (let i = 0; i < NY; i++) {
+    const y = F0 + i;
+    let dT = 0;
+    if (L.us) for (const [l, sg] of L.us) { const v = sg * lawPeak(l, p) * lawShape(l, y); if (l.dt) dT += v; else cumUS += v; }
+    const b = y <= p.peak ? (1 + p.g1) ** (y - YL) : (1 + p.g1) ** (p.peak - YL) * (1 - p.dec) ** (y - p.peak);
+    const cb = 0.40 + 0.15 * (y - YL) / (F1 - YL);
+    const s = L.clean ? cb + Math.max(0, L.clean[0] / 100 - cb) * lv("clean", y) : cb;
+    const powerM = (1 - s) / (1 - cb);
+    const ev = L.ev ? L.ev[0] / 100 * lv("ev", y) : 0;
+    const carM = (1 - ev) + ev * Math.max(0.05, 0.35 * (1 - s) / 0.6);
+    const fosBase = b * (E0.power + E0.cars + E0.trans + E0.ind + E0.bld + E0.oth);
+    let fos = b * (E0.power * powerM + E0.cars * carM + E0.trans + E0.ind + E0.bld + E0.oth);
+    if (L.fossil) fos *= 1 - L.fossil[0] / 100 * lv("fossil", y);
+    const landBase = E0.land * (1 - p.land) ** (y - YL);
+    const land = L.forest ? landBase * (1 - lv("forest", y)) - L.forest[0] * lv("forest", y, 10) : landBase;
+    const cap = L.capture ? L.capture[0] * lv("capture", y) : 0;
+    cum += fos + land - cap;
+    const aer = p.aer * (1 - fos / fosBase);
+    const meth = L.methane ? L.methane[0] / 45 * p.meth * lv("methane", y, 8) : 0;
+    G[i] = G0 + p.tcre / 1000 * cum * (1 + p.f) + aer - meth + p.tcre / 1000 * cumUS + dT;
+  }
+  return G;
+}
+const SIM = {}, Q = {}, TPX = {}, GMD = {};
+let TP0 = new Float32Array(NT);
+function simulate(key) {
+  const L = key === "plan" ? planL() : SK[key].L, out = new Float32Array(N * NY * (NR + 1)), tp = new Float32Array(NT * NY), gAll = new Float32Array(N * NY);
+  TP0 = new Float32Array(NT);
+  runs.forEach((p, k) => {
+    const G = globalPath(p, L);
+    // fast elements tip once warming passes the threshold even briefly; slow ice sheets need the 30-year mean past it
+    const hist = j => G0 - GTREND * (YL - j);
+    let mx = G0, win = 0;
+    for (let j = YL - 29; j <= YL; j++) win += hist(j);
+    let mx30 = win / 30;
+    for (let t = 0; t < NT; t++) if ((TIP[t].slow ? mx30 : G0) >= p.tip[t]) TP0[t] += 1 / N;
+    for (let i = 0; i < NY; i++) {
+      mx = Math.max(mx, G[i]); win += G[i] - (i >= 30 ? G[i - 30] : hist(F0 + i - 30)); mx30 = Math.max(mx30, win / 30);
+      gAll[k * NY + i] = G[i];
+      for (let t = 0; t < NT; t++) if ((TIP[t].slow ? mx30 : mx) >= p.tip[t]) tp[t * NY + i] += 1 / N;
+    }
+    for (let i = 0; i < NY; i++) {
+      let s = 0;
+      for (let j = 0; j < NR; j++) {
+        const v = REG[j].level + REG[j].amp * p.ampAll * p.ampR[j] * (G[i] - G0) + p.noise[i * NR + j];
+        out[(k * NY + i) * (NR + 1) + j] = v; s += v;
+      }
+      out[(k * NY + i) * (NR + 1) + NR] = s / NR;
+    }
+  });
+  SIM[key] = out; Q[key] = {}; TPX[key] = tp;
+  const gm = new Float32Array(NY), a = new Float32Array(N);
+  for (let i = 0; i < NY; i++) { for (let k = 0; k < N; k++) a[k] = gAll[k * NY + i]; a.sort(); gm[i] = pick(a, 0.5); }
+  GMD[key] = gm;
+  if (key === "current") { for (const k in QD) QD[k] = {}; } else QD[key] = {};
+}
+const col = (key, r, i) => { const a = new Float32Array(N), d = SIM[key]; for (let k = 0; k < N; k++) a[k] = d[(k * NY + i) * (NR + 1) + r]; return a.sort(); };
+const pick = (a, q) => a[Math.min(a.length - 1, Math.round(q * (a.length - 1)))];
+function quant(key, r) {
+  if (Q[key][r]) return Q[key][r];
+  const o = {lo: new Float32Array(NY), md: new Float32Array(NY), hi: new Float32Array(NY)};
+  for (let i = 0; i < NY; i++) { const a = col(key, r, i); o.lo[i] = pick(a, 0.05); o.md[i] = pick(a, 0.5); o.hi[i] = pick(a, 0.95); }
+  return Q[key][r] = o;
+}
+function avoided(key, r, i) {
+  const a = new Float32Array(N), c = SIM.current, d = SIM[key];
+  for (let k = 0; k < N; k++) { const j = (k * NY + i) * (NR + 1) + r; a[k] = c[j] - d[j]; }
+  return pick(a.sort(), 0.5);
+}
+
+// ---------- controls ----------
+$("region").innerHTML = [NR, ...REG.map((_, i) => i)].map(i => `<option value="${i}">${esc(ALL[i].name)}${i < NR ? " (" + esc(ALL[i].states) + ")" : ""}</option>`).join("");
+$("focus").innerHTML = SC.map(s => `<option value="${s.k}">${esc(s.name)}</option>`).join("");
+$("legend").innerHTML = SC.map(s => `<button type="button" class="chip" data-k="${s.k}"><i style="background:${s.c}"></i>${esc(s.name)}</button>`).join("");
+let planTimer = 0;
+function planChanged() { save(); clearTimeout(planTimer); planTimer = setTimeout(() => { simulate("plan"); render(); }, 60); }
+document.querySelectorAll("#view button").forEach(b => b.addEventListener("click", () => { st.view = b.dataset.v; tip.style.display = "none"; save(); drawChart(); }));
+$("toMain").addEventListener("click", () => { st.view = "diff"; st.focus = "plan"; st.show.plan = 1; save(); render(); goChart(); });
+$("presets").addEventListener("click", e => { const b = e.target.closest("button[data-pre]"); if (!b) return; st.laws = PRESETS[b.dataset.pre].slice(); $("lawMsg").textContent = ""; planChanged(); });
+$("region").addEventListener("change", e => { st.region = +e.target.value; save(); render(); });
+$("lawRegion").innerHTML = $("region").innerHTML;
+$("lawRegion").addEventListener("change", e => { st.region = +e.target.value; save(); render(); });
+$("focus").addEventListener("change", e => { st.focus = e.target.value; st.show[st.focus] = 1; save(); render(); });
+$("legend").addEventListener("click", e => { const b = e.target.closest(".chip"); if (!b) return; st.show[b.dataset.k] = st.show[b.dataset.k] ? 0 : 1; save(); render(); });
+document.querySelectorAll(".seg button[data-y]").forEach(b => b.addEventListener("click", () => { st.year = +b.dataset.y; save(); render(); }));
+$("laws").addEventListener("change", e => {
+  const k = e.target.dataset.law; if (!k) return;
+  const l = LK[k], flipped = e.target.checked !== realOn(l);
+  let msg = "";
+  if (flipped) {
+    const drop = st.laws.filter(o => overlaps(o, k));
+    if (drop.length) msg = `Switched "${drop.map(o => LK[o].name).join('", "')}" back to today's setting, because ${drop.length > 1 ? "they count" : "it counts"} some of the same emissions as "${l.name}".`;
+    st.laws = st.laws.filter(o => o !== k && !overlaps(o, k)).concat(k);
+  } else st.laws = st.laws.filter(o => o !== k);
+  $("lawMsg").textContent = msg;
+  planChanged();
+});
+const openLaw = new Set(), openGrp = new Set(), openTip = new Set();
+$("tips").addEventListener("toggle", e => { const d = e.target; if (!d.dataset || !d.dataset.t) return; if (d.open) openTip.add(d.dataset.t); else openTip.delete(d.dataset.t); }, true);
+$("laws").addEventListener("toggle", e => {
+  const d = e.target; if (!d.dataset) return;
+  if (d.dataset.k) { if (d.open) openLaw.add(d.dataset.k); else openLaw.delete(d.dataset.k); }
+  else if (d.dataset.g) { const g = +d.dataset.g; if (d.open) openGrp.add(g); else openGrp.delete(g); }
+}, true);
+$("tbl").addEventListener("click", e => { const tr = e.target.closest("tr[data-r]"); if (!tr) return; st.region = +tr.dataset.r; save(); render(); goChart(); });
+$("rerun").addEventListener("click", () => run(Math.floor(Math.random() * 1e6)));
+
+// ---------- drawing ----------
+const svg = $("chart"), tip = $("tip");
+let geo = null;
+function stripeColor(v) {
+  const lerp = (a, b, t) => "#" + [0, 1, 2].map(i => Math.round(parseInt(a.substr(1 + 2 * i, 2), 16) * (1 - t) + parseInt(b.substr(1 + 2 * i, 2), 16) * t).toString(16).padStart(2, "0")).join("");
+  if (v < 0) { const t = clamp(-v / 3, 0, 1); return t < 0.5 ? lerp("#e9e9e9", "#84b9f3", t * 2) : lerp("#84b9f3", "#1757ac", t * 2 - 1); }
+  const t = clamp(v / 9, 0, 1); return t < 0.4 ? lerp("#e9e9e9", "#f4a582", t / 0.4) : lerp("#f4a582", "#a50f15", (t - 0.4) / 0.6);
+}
+function drawChart() {
+  const diff = st.view === "diff";
+  $("stripes").style.display = $("skey").style.display = diff ? "none" : "";
+  document.querySelectorAll("#view button").forEach(b => b.setAttribute("aria-pressed", (b.dataset.v === "diff") === diff));
+  if (diff) { geo = null; return drawMainDiff(); }
+  const W = svg.clientWidth, H = svg.clientHeight; if (!W || !H) return;
+  const r = st.region, R = ALL[r], narrow = W < 520;
+  const vis = SC.filter(s => st.show[s.k]), fq = quant(st.focus, r);
+  const m = {l: 44, r: narrow ? 14 : 205, t: 14, b: 28};
+  const x = y => m.l + (y - Y0) / (F1 - Y0) * (W - m.l - m.r);
+  let lo = Math.min(...R.v, ...fq.lo), hi = Math.max(...R.v, ...fq.hi);
+  vis.forEach(s => { const q = quant(s.k, r); lo = Math.min(lo, ...q.md); hi = Math.max(hi, ...q.md); });
+  lo = Math.floor(lo) - 0.5; hi = Math.ceil(hi) + 0.5;
+  const yv = v => m.t + (hi - v) / (hi - lo) * (H - m.t - m.b);
+  const step = hi - lo > 10 ? 2 : 1;
+  let g = "";
+  for (let v = Math.ceil(lo / step) * step; v <= hi; v += step) {
+    g += `<line x1="${m.l}" x2="${W - m.r}" y1="${yv(v)}" y2="${yv(v)}" style="stroke:${v === 0 ? "var(--axis)" : "var(--rule)"};stroke-width:1"/>`;
+    g += `<text x="${m.l - 6}" y="${yv(v) + 4}" text-anchor="end">${v > 0 ? "+" : v < 0 ? "−" : ""}${Math.abs(v)}°</text>`;
+  }
+  [1900, 1950, 2000, 2050, 2100].forEach(y => { if (!(narrow && (y === 1950 || y === 2050))) g += `<text x="${x(y)}" y="${H - 8}" text-anchor="middle">${y}</text>`; });
+  g += `<line x1="${x(YL + 0.5)}" x2="${x(YL + 0.5)}" y1="${m.t}" y2="${H - m.b}" style="stroke:var(--axis);stroke-dasharray:3 3"/><text x="${x(YL + 0.5) - 6}" y="${m.t + 12}" text-anchor="end">measured</text><text x="${x(YL + 0.5) + 6}" y="${m.t + 12}">projected</text>`;
+  const fc = SK[st.focus].c, yrs = Array.from({length: NY}, (_, i) => F0 + i);
+  g += `<path d="M${yrs.map((y, i) => x(y) + "," + yv(fq.hi[i])).join("L")}L${yrs.slice().reverse().map((y, i) => x(y) + "," + yv(fq.lo[NY - 1 - i])).join("L")}Z" style="fill:${fc};opacity:.16"/>`;
+  [0, 1].forEach(k => { const d = SIM[st.focus]; g += `<path d="M${x(YL)},${yv(R.level)}${yrs.map((y, i) => "L" + x(y) + "," + yv(d[(k * NY + i) * (NR + 1) + r])).join("")}" style="fill:none;stroke:${fc};stroke-width:1;opacity:.28"/>`; });
+  g += `<path d="M${R.v.map((v, i) => x(Y0 + i) + "," + yv(v)).join("L")}" style="fill:none;stroke:var(--muted);stroke-width:1;opacity:.6"/>`;
+  g += `<path d="M${R.ma.map((v, i) => v === null ? "" : x(Y0 + i) + "," + yv(v)).filter(Boolean).join("L")}" style="fill:none;stroke:var(--ink);stroke-width:2"/>`;
+  const ends = [];
+  vis.forEach(s => {
+    const q = quant(s.k, r);
+    g += `<path d="M${x(YL)},${yv(R.level)}${yrs.map((y, i) => "L" + x(y) + "," + yv(q.md[i])).join("")}" style="fill:none;stroke:${s.c};stroke-width:${s.k === st.focus ? 3 : 2};stroke-linejoin:round"/>`;
+    ends.push({s, y: yv(q.md[NY - 1]), v: q.md[NY - 1]});
+  });
+  if (!narrow) {
+    ends.sort((a, b) => a.y - b.y);
+    for (let i = 1; i < ends.length; i++) ends[i].y = Math.max(ends[i].y, ends[i - 1].y + 16);
+    const over = ends.length ? ends[ends.length - 1].y - (H - m.b) : 0;
+    if (over > 0) ends.forEach(e => e.y -= over);
+    ends.forEach(e => g += `<text class="lab" x="${x(F1) + 8}" y="${e.y + 4}">${esc(e.s.name)} ${fmt(e.v)}</text>`);
+  }
+  g += `<text x="${x(2030)}" y="${yv(0) - 6}">${narrow ? "0° = 1850–1900" : "0° = pre-industrial (1850–1900)"}</text>`;
+  g += `<line id="hl" y1="${m.t}" y2="${H - m.b}" style="stroke:var(--ink);opacity:0"/><rect id="hit" x="${m.l}" y="0" width="${W - m.l - m.r}" height="${H}" fill="transparent"/>`;
+  svg.innerHTML = g;
+  geo = {m, W, H, x, yv, inv: px => Math.round(Y0 + (px - m.l) / (W - m.l - m.r) * (F1 - Y0))};
+  drawStripes();
+}
+function drawStripes() {
+  const s = $("stripes"), W = s.clientWidth, H = 34; if (!geo) return;
+  const r = st.region, R = ALL[r], d = SIM[st.focus], w = (geo.x(1901) - geo.x(1900)) + 0.6;
+  let g = "";
+  R.v.forEach((v, i) => g += `<rect x="${geo.x(Y0 + i)}" y="0" width="${w}" height="${H}" fill="${stripeColor(v)}"/>`);
+  for (let i = 0; i < NY; i++) g += `<rect x="${geo.x(F0 + i)}" y="0" width="${w}" height="${H}" fill="${stripeColor(d[i * (NR + 1) + r])}"/>`;
+  s.setAttribute("viewBox", `0 0 ${W} ${H}`); s.innerHTML = g;
+}
+// ---------- difference charts (plan minus today's path, same runs, so weather noise cancels) ----------
+const QD = {};
+function quantDiff(key, r) {
+  QD[key] = QD[key] || {};
+  if (QD[key][r]) return QD[key][r];
+  const o = {lo: new Float32Array(NY), md: new Float32Array(NY), hi: new Float32Array(NY)}, a = new Float32Array(N), c = SIM.current, d = SIM[key];
+  for (let i = 0; i < NY; i++) {
+    for (let k = 0; k < N; k++) { const j = (k * NY + i) * (NR + 1) + r; a[k] = d[j] - c[j]; }
+    a.sort(); o.lo[i] = pick(a, 0.05); o.md[i] = pick(a, 0.5); o.hi[i] = pick(a, 0.95);
+  }
+  return QD[key][r] = o;
+}
+function drawDiff(el, series, zeroLabel, empty) {
+  const W = el.clientWidth, H = el.clientHeight; if (!W || !H) return;
+  const narrow = W < (el === svg ? 520 : 440), m = {l: 50, r: narrow ? 14 : W < 760 ? 168 : 235, t: 16, b: 28};
+  const x = y => m.l + (y - YL) / (F1 - YL) * (W - m.l - m.r);
+  let lo = 0, hi = 0;
+  series.forEach(s => [s.md, s.lo, s.hi].forEach(a => { if (a) for (const v of a) { lo = Math.min(lo, v); hi = Math.max(hi, v); } }));
+  const step = [0.005, 0.01, 0.02, 0.05, 0.1, 0.2, 0.5, 1, 2].find(s => (hi - lo) / s <= 5) || 2;
+  lo = Math.floor(lo / step) * step - step * 0.3; hi = Math.ceil(hi / step) * step + step * 0.3;
+  const yv = v => m.t + (hi - v) / (hi - lo) * (H - m.t - m.b), dec = step < 0.01 ? 3 : step < 0.1 ? 2 : step < 1 ? 1 : 0;
+  let g = "";
+  for (let v = Math.ceil(lo / step) * step; v <= hi + 1e-9; v += step) {
+    const z = Math.abs(v) < step / 2;
+    g += `<line x1="${m.l}" x2="${W - m.r}" y1="${yv(v)}" y2="${yv(v)}" style="stroke:${z ? "var(--ink)" : "var(--rule)"};stroke-width:${z ? 1.5 : 1}"/>`;
+    g += `<text x="${m.l - 6}" y="${yv(v) + 4}" text-anchor="end">${z ? "0°" : (v > 0 ? "+" : "−") + Math.abs(v).toFixed(dec) + "°"}</text>`;
+  }
+  (narrow ? [2050, 2100] : [2030, 2050, 2075, 2100]).forEach(y => g += `<text x="${x(y)}" y="${H - 8}" text-anchor="middle">${y}</text>`);
+  g += `<text class="lab" x="${m.l + 6}" y="${yv(0) - 7}">${esc(zeroLabel)}</text>`;
+  if (!narrow) g += `<text x="${W - m.r + 8}" y="${m.t + 10}">warmer ↑</text><text x="${W - m.r + 8}" y="${H - m.b - 2}">cooler ↓</text>`;
+  const path = a => `M${x(YL)},${yv(0)}` + Array.from(a, (v, i) => `L${x(F0 + i)},${yv(v)}`).join("");
+  series.filter(s => s.lo).forEach(s => g += `<path d="M${x(YL)},${yv(0)}${Array.from(s.hi, (v, i) => `L${x(F0 + i)},${yv(v)}`).join("")}${Array.from(s.lo, (v, i) => `L${x(F0 + i)},${yv(v)}`).reverse().join("")}Z" style="fill:${s.c};opacity:.16"/>`);
+  const ends = [];
+  series.forEach(s => { g += `<path d="${path(s.md)}" style="fill:none;stroke:${s.c};stroke-width:${s.w || 2};stroke-linejoin:round${s.dash ? ";stroke-dasharray:5 4" : ""}"/>`; ends.push({s, y: yv(s.md[NY - 1]), v: s.md[NY - 1]}); });
+  if (!narrow) {
+    ends.sort((a, b) => a.y - b.y);
+    for (let i = 1; i < ends.length; i++) ends[i].y = Math.max(ends[i].y, ends[i - 1].y + 16);
+    const over = ends.length ? ends[ends.length - 1].y - (H - m.b) : 0;
+    if (over > 0) ends.forEach(e => e.y -= over);
+    ends.forEach(e => g += `<text class="lab" x="${x(F1) + 8}" y="${e.y + 4}">${esc(e.s.short || e.s.name)} ${fmt2(e.v)}</text>`);
+  }
+  if (empty) g += `<text x="${(m.l + W - m.r) / 2}" y="${yv(0) - 30}" text-anchor="middle" style="font-size:15px">${esc(empty)}</text>`;
+  g += `<line class="hl" y1="${m.t}" y2="${H - m.b}" style="stroke:var(--ink);opacity:0"/><rect x="${m.l}" y="0" width="${W - m.l - m.r}" height="${H}" fill="transparent"/>`;
+  el.innerHTML = g;
+  el._d = {x, series, inv: px => Math.round(YL + (px - m.l) / (W - m.l - m.r) * (F1 - YL))};
+}
+function hoverDiff(el, tipEl, e) {
+  const d = el._d; if (!d) return;
+  const b = el.getBoundingClientRect(), px = e.clientX - b.left, y = clamp(d.inv(px), F0, F1), i = y - F0, hl = el.querySelector(".hl");
+  if (hl) { hl.setAttribute("x1", d.x(y)); hl.setAttribute("x2", d.x(y)); hl.style.opacity = 0.35; }
+  tipEl.innerHTML = `<b>${y}</b> <span style="color:var(--muted)">vs today</span>` + d.series.map(s => `<div><i style="background:${s.c}"></i>${esc(s.short || s.name)}<em>${fmt2(s.md[i])}${s.lo ? ` <small>(${fmt2(s.lo[i])} to ${fmt2(s.hi[i])})</small>` : ""}</em></div>`).join("");
+  tipEl.style.display = "block";
+  const tw = tipEl.offsetWidth; tipEl.style.left = Math.max(0, px + 14 + tw > b.width ? px - tw - 14 : px + 14) + "px";
+  tipEl.style.top = clamp(e.clientY - b.top - 30, 0, b.height - tipEl.offsetHeight) + "px";
+}
+function leaveDiff(el, tipEl) { tipEl.style.display = "none"; const hl = el.querySelector(".hl"); if (hl) hl.style.opacity = 0; }
+function drawMainDiff() {
+  const r = st.region, series = SC.filter(s => st.show[s.k] && s.k !== "current").map(s => {
+    const q = quantDiff(s.k, r); return {name: s.name, c: s.c, md: q.md, lo: s.k === st.focus ? q.lo : null, hi: s.k === st.focus ? q.hi : null, w: s.k === st.focus ? 3 : 2};
+  });
+  drawDiff(svg, series, "Today's path", series.length ? "" : "Turn on a plan in the legend to compare it with today's path");
+}
+function drawLawChart() {
+  const el = $("dchart"), r = st.region, items = lawItems();
+  const series = items.map(([l, sg]) => {
+    const md = new Float32Array(NY);
+    for (let i = 0; i < NY; i++) md[i] = pick(lawDist([[l, sg]], r, i), 0.5);
+    const lim = el.clientWidth < 760 ? 14 : 21;
+    return {name: l.name, short: l.name.length > lim ? l.name.slice(0, lim - 1).trim() + "…" : l.name, c: "var(--muted)", md, w: 1.5, dash: true};
+  });
+  if (items.length) { const q = quantDiff("plan", r); series.push({name: "Your plan, total", c: SK.plan.c, md: q.md, lo: q.lo, hi: q.hi, w: 3}); }
+  drawDiff(el, series, "Today's laws", items.length ? "" : "Flip a switch below to see its effect here");
+}
+svg.addEventListener("pointermove", e => {
+  if (st.view === "diff") return hoverDiff(svg, tip, e);
+  if (!geo) return;
+  const b = svg.getBoundingClientRect(), px = e.clientX - b.left, y = clamp(geo.inv(px), Y0 + 9, F1), r = st.region, R = ALL[r];
+  const hl = $("hl"); if (!hl) return;
+  hl.setAttribute("x1", geo.x(y)); hl.setAttribute("x2", geo.x(y)); hl.style.opacity = 0.35;
+  let h = `<b>${y}</b>`;
+  if (y <= YL) h += `<div>Measured<em>${fmt(R.v[y - Y0])}</em></div><div>10-year average<em>${fmt(R.ma[y - Y0])}</em></div>`;
+  else {
+    SC.filter(s => st.show[s.k]).forEach(s => { const q = quant(s.k, r), i = y - F0; h += `<div><i style="background:${s.c}"></i>${esc(s.name)}<em>${fmt(q.md[i])}${s.k === st.focus ? ` <small>(${fmt(q.lo[i])} to ${fmt(q.hi[i])})</small>` : ""}</em></div>`; });
+    const dv = degOf(quant(st.focus, r).md[y - F0]);
+    h += `<p style="margin:6px 0 0;max-width:22em;white-space:normal;color:var(--muted)">${esc(SK[st.focus].name)} at the ${dv > 0 ? "+" : ""}${dv}°F step: “${esc(DK[dv].h)}”.</p>`;
+    const crossed = TIP.filter((_, t) => tpAt(st.focus, t, y - F0) >= 0.5);
+    h += `<p style="margin:4px 0 0;max-width:22em;white-space:normal;color:var(--heat)">Tipping points past even odds: ${crossed.length} of ${NT}${crossed.length ? `, the latest being ${esc(crossed[crossed.length - 1].s)}` : ""}.</p>`;
+  }
+  tip.innerHTML = h; tip.style.display = "block";
+  const tw = tip.offsetWidth, left = px + 14 + tw > b.width ? px - tw - 14 : px + 14;
+  tip.style.left = Math.max(0, left) + "px"; tip.style.top = clamp(e.clientY - b.top - 30, 0, b.height - tip.offsetHeight) + "px";
+});
+svg.addEventListener("pointerleave", () => { tip.style.display = "none"; const hl = $("hl"); if (hl) hl.style.opacity = 0; leaveDiff(svg, tip); });
+$("dchart").addEventListener("pointermove", e => hoverDiff($("dchart"), $("dtip"), e));
+$("dchart").addEventListener("pointerleave", () => leaveDiff($("dchart"), $("dtip")));
+
+function renderTop() {
+  const r = st.region, R = ALL[r], c = quant("current", r), a = quant("all", r), p = quant("plan", r), i50 = 2050 - F0, iE = NY - 1;
+  const where = r === NR ? "the lower 48 states warm" : "the " + R.name + " warms";
+  $("head").textContent = `On today's path, ${where} to ${fmt(c.md[iE])} by 2100`;
+  $("lede").textContent = `That's compared with the 1850–1900 average, before industry started warming the planet. ${r === NR ? "The lower 48 are" : "The " + R.name + " is"} already about ${fmt(R.level).slice(1)} warmer. If the world did everything in the combined plan, 2100 would land near ${fmt(a.md[iE])} instead.`;
+  const fig = (val, label, hot) => `<div class="fg${hot ? " hot" : ""}"><b>${val}</b><span>${label}</span></div>`;
+  $("figs").innerHTML = fig(fmt(R.level), "Today (2025 trend)") +
+    fig(fmt(c.md[i50]), `2050 on today's path (range ${fmt(c.lo[i50])} to ${fmt(c.hi[i50])})`) +
+    fig(fmt(c.md[iE]), `2100 on today's path (range ${fmt(c.lo[iE])} to ${fmt(c.hi[iE])})`, true) +
+    fig(fmt(a.md[iE]), `2100 with everything combined (${fmt(avoided("all", r, iE) * -1)} vs today's path)`) +
+    fig(fmt(p.md[iE]), `2100 with your plan (${fmt(avoided("plan", r, iE) * -1)} vs today's path)`);
+}
+function renderCompare() {
+  const r = st.region, i = st.year - F0, R = ALL[r];
+  document.querySelectorAll(".seg button[data-y]").forEach(b => b.setAttribute("aria-pressed", +b.dataset.y === st.year));
+  const qs = SC.map(s => ({s, q: quant(s.k, r)}));
+  const lo = Math.floor(Math.min(R.level, ...qs.map(o => o.q.lo[i]))), hi = Math.ceil(Math.max(...qs.map(o => o.q.hi[i])));
+  const pc = v => ((v - lo) / (hi - lo) * 100).toFixed(2) + "%";
+  $("cmp").innerHTML = qs.map(({s, q}) => {
+    const av = s.k === "current" ? null : avoided(s.k, r, i);
+    const avt = av === null ? "reference" : Math.abs(av) < 0.05 ? "about the same" : (av > 0 ? "−" : "+") + Math.abs(av).toFixed(1) + "°F vs today's path";
+    return `<div class="row"><span class="nm"><i style="background:${s.c}"></i>${esc(s.name)}</span>
+      <div class="trk"><span class="now" style="left:${pc(R.level)}"></span><span class="rg" style="left:${pc(q.lo[i])};width:calc(${pc(q.hi[i])} - ${pc(q.lo[i])});background:${s.c}"></span><span class="md" style="left:${pc(q.md[i])};background:${s.c}"></span></div>
+      <span class="v">${fmt(q.md[i])}<small>${avt}</small></span></div>`;
+  }).join("") + `<div class="scale"><span>${fmt(lo)}</span><span>${fmt(hi)}</span></div>`;
+  const singles = ["cars", "fossil", "renew", "forest", "methane"].map(k => ({s: SK[k], a: avoided(k, r, NY - 1)})).sort((a, b) => b.a - a.a);
+  const best = singles[0], cars = singles.find(o => o.s.k === "cars"), sum = singles.reduce((t, o) => t + o.a, 0), all = avoided("all", r, NY - 1);
+  $("insight").innerHTML = `<p>The biggest single change is <b>${esc(best.s.name)}</b>, with about ${best.a.toFixed(1)}°F less warming here by 2100. Getting rid of gas cars saves about ${cars.a.toFixed(1)}°F, because passenger cars make up under a tenth of world emissions.</p>
+    <p>Everything combined saves ${all.toFixed(1)}°F. ${sum > all ? `The single plans add up to ${sum.toFixed(1)}°F, more than the combined plan, because electric cars and clean power cut some of the same emissions.` : `That's more than the single plans added together (${sum.toFixed(1)}°F), because the combined plan also includes machines that pull CO₂ out of the air.`}</p>`;
+}
+function renderTable() {
+  const iE = NY - 1, rows = [NR, ...REG.map((_, i) => i)];
+  $("tbl").innerHTML = `<thead><tr><th>Region</th><th>2025 trend</th><th>2050 today's path</th><th>2100 today's path</th><th>2100 your plan</th><th>2100 everything combined</th></tr></thead><tbody>` +
+    rows.map(r => { const R = ALL[r], c = quant("current", r), p = quant("plan", r), a = quant("all", r);
+      return `<tr data-r="${r}" class="${r === st.region ? "sel" : ""}"><td>${esc(R.name)}<small>${esc(R.states)}</small></td><td>${fmt(R.level)}</td><td>${fmt(c.md[2050 - F0])}</td><td>${fmt(c.md[iE])}</td><td>${fmt(p.md[iE])}</td><td>${fmt(a.md[iE])}</td></tr>`; }).join("") + "</tbody>";
+}
+const fmt2 = v => { const a = Math.abs(v); return a < 0.0005 ? "0.00°F" : (v < 0 ? "−" : "+") + a.toFixed(a < 0.01 ? 3 : 2) + "°F"; };
+function ampFac(p, r) { // °F in region r per °C of global warming, for this run
+  if (r < NR) return REG[r].amp * p.ampAll * p.ampR[r];
+  let s = 0; for (let j = 0; j < NR; j++) s += REG[j].amp * p.ampR[j];
+  return s / NR * p.ampAll;
+}
+function lawDist(items, r, i) {
+  const a = new Float32Array(N);
+  runs.forEach((p, k) => { let c = 0, d = 0; for (const [l, sg] of items) { const v = sg * lawPeak(l, p) * LCUM[l.k][i]; if (l.dt) d += v; else c += v; } a[k] = (c * p.tcre / 1000 + d) * ampFac(p, r); });
+  return a.sort();
+}
+function renderLaws() {
+  const r = st.region, i = st.year - F0, R = ALL[r], where = r === NR ? "the lower 48 states" : "the " + R.name;
+  $("lawRegion").value = r;
+  const res = {}, resUS = {};
+  LAWS.forEach(l => {
+    if (l.info) return;
+    const a = lawDist([[l, 1]], r, i); res[l.k] = {lo: pick(a, 0.05), md: pick(a, 0.5), hi: pick(a, 0.95)};
+    if (r !== NR) resUS[l.k] = pick(lawDist([[l, 1]], NR, i), 0.5);
+  });
+  const shown = GORDER;
+  const real = LAWS.filter(l => !l.info && !l.fn), vis = real.filter(l => shown.includes(l.g));
+  const big = real.reduce((b, l) => Math.abs(res[l.k].md) > Math.abs(res[b.k].md) ? l : b, real[0]);
+  const bigUS = real.filter(l => GFILT[l.g] === "us").reduce((b, l) => Math.abs(res[l.k].md) > Math.abs(res[b.k].md) ? l : b);
+  const mx = Math.max(0.02, ...vis.map(l => Math.max(Math.abs(res[l.k].lo), Math.abs(res[l.k].hi)))) * 1.08;
+  const pos = v => (50 + clamp(v / mx, -1, 1) * 50).toFixed(2) + "%";
+  $("lawLede").textContent = `Every switch starts where things stand today: laws in force are on, and pledges and proposals are off. Flip one to repeal a law, keep a pledge or pass a bill, and "Your plan" updates in every chart and table on the page. Each number is how much that law, treaty or pledge warms (red) or cools (blue) ${where} by ${st.year}, in °F. The live panel with the chart shows your whole plan as you go. The biggest switch is "${big.name}" (${fmt2(res[big.k].md)}), and the biggest US one is "${bigUS.name}" (${fmt2(res[bigUS.k].md)}). For scale, the whole world doing everything in the combined plan would mean ${fmt(-avoided("all", r, i))}.`;
+  const scale = `<div class="lawscale"><span>Switch</span><div><span>cooler</span><span>warmer</span></div><span>Effect</span></div>`;
+  let h = "";
+  shown.forEach(g => {
+    const mem = LAWS.filter(l => l.g === g), nSw = mem.filter(l => !l.fn).length, nCh = mem.filter(l => st.laws.includes(l.k)).length;
+    const cnt = nSw ? `${nSw} switch${nSw > 1 ? "es" : ""}` : "not a switch";
+    h += `<details class="grp${nCh ? " chg" : ""}" data-g="${g}"${openGrp.has(g) ? " open" : ""}><summary><span class="gn">${esc(GROUPS[g])}</span><span class="gc">${cnt}${nCh ? ` · <b>${nCh} changed</b>` : ""}</span></summary><div class="gbody">${scale}`;
+    mem.forEach(l => {
+      const q = res[l.k], on = st.laws.includes(l.k);
+      let lead;
+      if (l.fn) lead = `<div class="sw nosw"><span><b>${esc(l.name)}</b><span class="stw">For scale only, not a switch</span></span></div>`;
+      else {
+        const sw = realOn(l) !== on, [wOn, wOff] = words(l);
+        lead = `<label class="sw"><input type="checkbox" role="switch" data-law="${l.k}"${sw ? " checked" : ""}><span><b>${esc(l.name)}</b><span class="stw">${sw ? wOn : wOff}${on ? ` <span class="chg">· changed from today</span>` : ""}</span></span></label>`;
+      }
+      const c = q.md < 0 ? "var(--c1)" : "var(--heat)", a = Math.min(q.lo, q.hi), b = Math.max(q.lo, q.hi), clip = Math.abs(q.md) > mx;
+      const bar = `<div class="trk2" aria-hidden="true"><span class="zero"></span><span class="rg" style="left:${pos(a)};width:calc(${pos(b)} - ${pos(a)});background:${c}"></span>${clip ? `<span class="clip" style="${q.md < 0 ? "left:0" : "right:0"}">${q.md < 0 ? "←" : "→"}</span>` : `<span class="md" style="left:${pos(q.md)};background:${c}"></span>`}</div>`;
+      const amt = `${fmt2(Math.abs(q.md)).slice(1)} ${q.md < 0 ? "cooler" : "warmer"} in ${st.year}`;
+      const eff = l.fn ? `This would make ${esc(where)} ${amt}.` : realOn(l) ? `As things stand, it makes ${esc(where)} ${amt}. Switching it off takes that away.` : `Switching it on would make ${esc(where)} ${amt}.`;
+      const more = `<details class="ld" data-k="${l.k}"${openLaw.has(l.k) ? " open" : ""}><summary>About this</summary><p class="stt">${esc(l.st)}</p><p>${esc(l.what)}</p><p class="stt">${eff} Across the futures the range is ${fmt2(a)} to ${fmt2(b)}${r !== NR ? `, and the US average is ${fmt2(resUS[l.k])}` : ""}.</p></details>`;
+      h += `<div class="law${on ? " on" : ""}">${lead}${bar}<span class="v">${fmt2(q.md)}</span>${more}</div>`;
+    });
+    h += `</div></details>`;
+  });
+  const fk = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.law : null;
+  $("laws").innerHTML = h;
+  if (fk) { const el = $("laws").querySelector(`input[data-law="${fk}"]`); if (el) el.focus({preventScroll: true}); }
+  drawLawChart();
+  const items = lawItems();
+  const pm = quant("plan", r).md[i], cm = quant("current", r).md[i];
+  if (!items.length) $("pkg").innerHTML = `<b>±0.00°F</b><span>Your plan matches today's laws. Flip a switch to change it.</span>`;
+  else {
+    const a = lawDist(items, r, i);
+    $("pkg").innerHTML = `<b>${fmt2(pick(a, 0.5))}</b><span>Your plan vs today's laws, ${esc(where)}, ${st.year}</span><small class="pkgd">Range ${fmt2(pick(a, 0.05))} to ${fmt2(pick(a, 0.95))}. That puts ${esc(where)} at ${fmt(pm)} compared with 1850–1900, instead of ${fmt(cm)}. You changed ${items.length} switch${items.length > 1 ? "es" : ""}: ${esc(items.map(([l]) => l.name).join("; "))}.</small>`;
+  }
+}
+function renderDegrees() {
+  const r = st.region, R = ALL[r], i = st.year - F0, where = r === NR ? "the lower 48 states" : "the " + R.name;
+  const marks = [
+    {n: "2025 trend", c: "var(--muted)", v: R.level},
+    {n: `Today's path, ${st.year}`, c: SK.current.c, v: quant("current", r).md[i]},
+    {n: `Your plan, ${st.year}`, c: SK.plan.c, v: quant("plan", r).md[i]},
+    {n: `Everything combined, ${st.year}`, c: SK.all.c, v: quant("all", r).md[i]}
+  ];
+  const vmax = Math.max(...R.v), vmin = Math.min(...R.v), ymax = Y0 + R.v.indexOf(vmax), ymin = Y0 + R.v.indexOf(vmin);
+  const cur = marks[1].v, hi95 = quant("current", r).hi[i];
+  const vb = r === NR ? "reach" : "reaches";
+  $("degHead").textContent = `On today's path, ${where} ${vb} the +${degOf(cur)}°F step by ${st.year}, and could reach +${degOf(hi95)}°F`;
+  $("degLede").textContent = `Each step is one degree Fahrenheit warmer or cooler than 1850–1900, with the worst effects that published research supports at that level. The tags show where ${where} ${r === NR ? "are" : "is"} in 2025 and where each plan lands by ${st.year}. The hot end of today's path, +${degOf(hi95)}°F, is the level 95% of futures stay under. Each step also lists the years in this region's own record that were that warm or cold.`;
+  $("ladder").innerHTML = DEG.map(d => {
+    const here = marks.filter(m => degOf(m.v) === d.t), dark = d.t >= 5 || d.t <= -2;
+    const yrs = R.v.map((v, k) => [v, Y0 + k]).filter(([v]) => Math.round(v) === d.t).map(([, y]) => y);
+    let rec;
+    if (d.t > Math.round(vmax)) rec = `Hotter than any year measured here: the record is ${fmt(vmax)} in ${ymax}.`;
+    else if (d.t < Math.round(vmin)) rec = `Colder than any year measured here: the record low is ${fmt(vmin)} in ${ymin}.`;
+    else rec = yrs.length ? `Measured here in ${yrs.length} year${yrs.length > 1 ? "s" : ""}, most recently ${yrs.slice(-3).reverse().join(", ")}.` : "No year here rounded to exactly this step.";
+    const g = d.t >= 1 ? `≈${(d.t / KF).toFixed(1)}°C world` : d.t === 0 ? "1850–1900" : "cooler";
+    return `<div class="deg${marks[1] && degOf(cur) === d.t ? " here" : ""}">
+      <div class="dchip" style="background:${stripeColor(d.t)};color:${dark ? "#fff" : "#111"}">${d.t > 0 ? "+" : d.t < 0 ? "−" : ""}${Math.abs(d.t)}°F<small>${g}</small></div>
+      <div><h4>${esc(d.h)}</h4><ul>${d.b.map(([k, s]) => `<li><b>${esc(k)}.</b> ${esc(s)}</li>`).join("")}${TIP.filter(t => degOf(t.c * KF) === d.t).map(t => `<li class="tp">Tipping point: ${esc(t.n)} (best estimate ${t.c}°C world${t.c * KF > DMAX + 0.5 ? `, about +${Math.round(t.c * KF)}°F` : ""}).</li>`).join("")}<li class="rec">${esc(rec)}</li></ul></div>
+      <div class="mk">${here.map(m => `<span><i style="background:${m.c}"></i>${esc(m.n)} ${fmt(m.v)}</span>`).join("")}</div></div>`;
+  }).join("");
+}
+const tpAt = (key, t, i) => TPX[key] ? TPX[key][t * NY + i] : 0;
+const pct = v => v < 0.01 ? "<1%" : v > 0.99 ? ">99%" : Math.round(v * 100) + "%";
+function renderTips() {
+  const i = st.year - F0, A0 = 0.5, A1 = 10, xp = c => clamp((c - A0) / (A1 - A0) * 100, 0, 100);
+  const cols = [
+    {n: "Now (2025)", c: "var(--muted)", f: t => TP0[t]},
+    {n: `Today's path, ${st.year}`, c: SK.current.c, k: "current"},
+    {n: `Your plan, ${st.year}`, c: SK.plan.c, k: "plan"},
+    {n: `Everything combined, ${st.year}`, c: SK.all.c, k: "all"}
+  ];
+  cols.forEach(c => { if (!c.f) c.f = t => tpAt(c.k, t, i); });
+  const likely = c => TIP.filter((_, t) => c.f(t) >= 0.5).length;
+  const nCur = likely(cols[1]), nAll = likely(cols[3]), nPlan = likely(cols[2]), n0 = likely(cols[0]);
+  $("tipHead").textContent = `On today's path, ${nCur} of ${NT} tipping points are more likely than not to be crossed by ${st.year}`;
+  const top0 = TIP.map((t, j) => [t, TP0[j]]).sort((a, b) => b[1] - a[1]), past0 = top0.filter(([, v]) => v >= 0.5), next0 = top0.filter(([, v]) => v < 0.5).slice(0, 2);
+  const list = a => a.map(([t, v]) => `${t.s} (${pct(v)})`).join(" and ");
+  $("tipLede").textContent = `A tipping point is a level of warming past which part of the Earth system starts changing on its own and can't easily be stopped. The world is about ${G0.toFixed(2)}°C warmer than pre-industrial in 2025. ${past0.length ? `That is probably already past the tipping point for ${list(past0)}. The next most likely are ${list(next0)}.` : `The odds that we're already past one are highest for ${list(next0)}.`} By ${st.year} the middle future reaches ${GMD.current[i].toFixed(1)}°C on today's path, ${GMD.plan[i].toFixed(1)}°C with your plan and ${GMD.all[i].toFixed(1)}°C with everything combined, which puts ${nCur}, ${nPlan} and ${nAll} tipping points past even odds. Each percentage is the share of the 300 futures that cross that tipping point.`;
+  const ticks = [1, 2, 4, 6, 8, 10].map(c => `<span style="left:${xp(c)}%">${c}${c === 10 ? "°C" : "°"}</span>`).join("");
+  const lines = `<div class="now" style="left:${xp(G0)}%"></div>` + cols.slice(1).map(c => `<div class="pt" style="left:${xp(GMD[c.k][i])}%;border-color:${c.c}"></div>`).join("");
+  let h = `<div class="tkey"><span><i style="border-color:var(--heat);border-top-width:8px;opacity:.5"></i>Threshold range (bar) and best estimate (tick)</span><span><i style="border-top-style:dotted;border-color:var(--muted)"></i>2025</span>${cols.slice(1).map(c => `<span><i style="border-color:${c.c}"></i>${esc(c.n)}, median</span>`).join("")}</div>`;
+  h += `<div class="tiprow hd"><div></div><div class="tscale">${ticks}</div>${cols.map(c => `<div>${esc(c.n)}</div>`).join("")}</div>`;
+  h += TIP.map((t, j) => `<details class="tipd" data-t="${t.k}"${openTip.has(t.k) ? " open" : ""}><summary class="tiprow"><div><h4>${esc(t.n)}</h4><span class="tmore">What it means</span></div>
+    <div><div class="trng" role="img" aria-label="Threshold ${t.lo} to ${t.hi}°C, best estimate ${t.c}°C"><div class="ax"></div><div class="rg" style="left:${xp(t.lo)}%;width:${xp(t.hi) - xp(t.lo)}%"></div><div class="ce" style="left:${xp(t.c)}%"></div>${lines}</div>
+    <div style="font-size:12px;color:var(--muted)">${t.lo}–${t.hi}°C, best estimate ${t.c}°C</div></div>
+    ${cols.map(c => { const v = c.f(j); return `<div class="pc" style="background:color-mix(in srgb,var(--heat) ${Math.round(v * 70)}%,transparent);color:${v > 0.55 ? "#fff" : "var(--ink)"}">${pct(v)}<small style="${v > 0.55 ? "color:#fff" : ""}">${esc(c.n)}</small></div>`; }).join("")}</summary>
+    <div class="tipbody"><p>${esc(t.us)}</p><p class="stt">Once started, it unfolds over ${esc(t.ts)}. Threshold ${t.lo}–${t.hi}°C of global warming, best estimate ${t.c}°C.</p></div></details>`).join("");
+  $("tips").innerHTML = h;
+}
+function render() {
+  $("region").value = st.region; $("focus").value = st.focus;
+  document.querySelectorAll(".chip").forEach(b => b.setAttribute("aria-pressed", !!st.show[b.dataset.k]));
+  drawChart(); renderTop(); renderCompare(); renderTable(); renderLaws(); renderTips(); renderDegrees();
+}
+function run(sd) {
+  seed = sd; st.seed = sd; makeRuns(seed); SC.forEach(s => simulate(s.k));
+  $("seed").textContent = `Simulation #${seed} · ${N} random futures per plan`;
+  render();
+  linkPush();
+}
+$("copy").addEventListener("click", async () => {
+  const lines = ["Group,States,Year,Median change vs pre-industrial 1850-1900 (F),Low 5% (F),High 95% (F)"];
+  REG.forEach((R, r) => { const q = quant(st.focus, r); for (let i = 0; i < NY; i++) lines.push(`${R.id},"${R.states}",${F0 + i},${q.md[i].toFixed(2)},${q.lo[i].toFixed(2)},${q.hi[i].toFixed(2)}`); });
+  const txt = lines.join("\n"), box = $("csvBox");
+  try { await navigator.clipboard.writeText(txt); $("copyMsg").textContent = `Copied ${lines.length - 1} rows for "${SK[st.focus].name}".`; box.classList.add("hidden"); }
+  catch (e) { box.value = txt; box.classList.remove("hidden"); box.select(); $("copyMsg").textContent = "Copy was blocked here; the CSV is in the box below."; }
+});
+// ---------- Raspberry Pi: kiosk screens and the Wi-Fi link ----------
+function goChart() { if (KIOSK) showScreen("forecast"); else $("fig").scrollIntoView({behavior: "smooth", block: "center"}); }
+function showScreen(id) {
+  if (!KIOSK || !$(id)) return;
+  document.querySelectorAll("main>section").forEach(s => s.classList.toggle("on", s.id === id));
+  document.querySelectorAll(".toc a").forEach(a => a.classList.toggle("on", a.getAttribute("href") === "#" + id));
+}
+function linkPush() {
+  if (!LINK.on || LINK.applying) return;
+  clearTimeout(LINK.t);
+  LINK.t = setTimeout(() => {
+    const s = {}; SHARED.forEach(k => s[k] = st[k]);
+    fetch("/api/state", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({from: LINK.id, screen: LINK.screen, state: s})}).catch(() => linkStatus(false));
+  }, 60);
+}
+function linkApply(msg) {
+  if (!msg || !msg.state || msg.from === LINK.id) return;
+  const s = msg.state, cur = {}; SHARED.forEach(k => cur[k] = st[k]);
+  const same = SHARED.every(k => s[k] === undefined || JSON.stringify(s[k]) === JSON.stringify(cur[k]));
+  if (!same) {
+    const lawsChanged = JSON.stringify(s.laws) !== JSON.stringify(st.laws), seedChanged = s.seed != null && s.seed !== st.seed;
+    LINK.applying = true;
+    SHARED.forEach(k => { if (s[k] !== undefined) st[k] = s[k]; });
+    try { localStorage.setItem(STORE, JSON.stringify(st)); } catch (e) {}
+    if (seedChanged) run(st.seed); else { if (lawsChanged) simulate("plan"); render(); }
+    LINK.applying = false;
+  }
+  if (KIOSK && msg.screen) showScreen(msg.screen);
+}
+function linkStatus(ok) {
+  const t = $("linkst"); if (!t) return;
+  t.classList.toggle("off", !ok);
+  if (!ok) { t.textContent = KIOSK ? "Phone link paused" : "Lost the Pi, retrying…"; return; }
+  if (!KIOSK) { t.textContent = "Linked to the Pi screen"; return; }
+  fetch("/api/info", {cache: "no-store"}).then(r => r.json()).then(j => {
+    const u = (j.urls || []).map(x => x.replace(/\/$/, ""));
+    t.textContent = (u[0] || "").replace(/^http:\/\//, ""); t.title = "Open this address on a phone on the same Wi-Fi";
+    let k = $("kphone");
+    if (!k) { k = document.createElement("div"); k.id = "kphone"; k.className = "kphone"; $("how").querySelector(".wrap").prepend(k); }
+    k.innerHTML = `<b>Control this screen from a phone.</b> On a phone or laptop on the same Wi-Fi, open <b>${esc(u[0] || "")}</b>${u[1] ? ` (or ${esc(u[u.length - 1])})` : ""}. Anything you change there shows up here.`;
+  }).catch(() => {});
+}
+async function linkInit() {
+  if (!document.querySelector('meta[name="pi-link"]')) return null;
+  try {
+    const r = await fetch("/api/state", {cache: "no-store"}); if (!r.ok) return null;
+    const j = await r.json(); if (j.app !== "climate-futures") return null;
+    LINK.on = true; document.documentElement.classList.add("linked");
+    const bar = KIOSK ? document.querySelector(".toc") : document.querySelector(".toc .wrap"), tag = document.createElement("span");
+    tag.id = "linkst"; tag.className = "linkst"; bar.append(tag);
+    if (KIOSK) {
+      const x = document.createElement("button"); x.type = "button"; x.className = "kexit"; x.textContent = "Exit";
+      x.addEventListener("click", () => fetch("/api/exit", {method: "POST"}).catch(() => {})); bar.append(x);
+    }
+    const es = new EventSource("/api/events");
+    es.onmessage = e => { try { linkApply(JSON.parse(e.data)); } catch (x) {} };
+    es.onopen = () => linkStatus(true); es.onerror = () => linkStatus(false);
+    if (j.state) { SHARED.forEach(k => { if (j.state[k] !== undefined) st[k] = j.state[k]; }); return j; }
+  } catch (e) {}
+  return null;
+}
+["pointerdown", "focusin"].forEach(ev => document.addEventListener(ev, e => { const s = e.target.closest && e.target.closest("main>section"); if (s) LINK.screen = s.id; }, true));
+if (KIOSK) {
+  document.documentElement.classList.add("kiosk");
+  const fw = $("forecast").querySelector(".wrap"), km = document.createElement("div"), ks = document.createElement("div");
+  km.className = "kmain"; ks.className = "kside";
+  km.append($("head"), $("figs"), $("fig"), $("stripes"));
+  ks.append(...fw.querySelectorAll(":scope > .bar"), $("legend"));
+  fw.append(km, ks);
+  const short = {forecast: "Forecast", compare: "Compare", "laws-sec": "Plan", "tip-sec": "Tipping", "deg-sec": "Degrees", regions: "Regions", how: "About"};
+  document.querySelectorAll(".toc a").forEach(a => {
+    const id = a.getAttribute("href").slice(1); a.textContent = short[id] || a.textContent;
+    a.addEventListener("click", e => { e.preventDefault(); showScreen(id); });
+  });
+  document.addEventListener("contextmenu", e => e.preventDefault());
+  showScreen("forecast");
+}
+lawCum();
+const roChart = new ResizeObserver(() => { if (runs.length) drawChart(); });
+roChart.observe(svg);
+const roLaw = new ResizeObserver(() => { if (runs.length) drawLawChart(); });
+roLaw.observe($("dchart"));
+linkInit().then(j => {
+  if (j && j.state && j.state.seed != null) { LINK.applying = true; run(+j.state.seed); LINK.applying = false; if (KIOSK && j.screen) showScreen(j.screen); }
+  else run(Math.floor(Math.random() * 1e6));
+});
+}
+</script>
+</body>
+</html>

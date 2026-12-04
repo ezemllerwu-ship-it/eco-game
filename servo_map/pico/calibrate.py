@@ -11,11 +11,14 @@
 #
 # Keep a hand on the power switch. Nothing stops it at the BOTTOM but you.
 
+# Only for NORMAL (spinning) servos. Set up special (positional) servos on
+# the touchscreen.
+
 import json
 import time
 from machine import PWM, Pin
 
-SERVO_PINS = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+USABLE_PINS = list(range(23)) + [27, 28]    # same as main.py
 
 
 # Trips MUST be timed at the speed main.py drives at, or main.py's guess
@@ -31,12 +34,13 @@ def speed_in_use():
 RUN_US = speed_in_use()
 
 
-def load():
+def load(name="calibration.json"):
     try:
-        with open("calibration.json") as f:
-            return json.load(f)
+        with open(name) as f:
+            data = json.load(f)
     except (OSError, ValueError):
         return {}
+    return data if isinstance(data, dict) else {}
 
 
 def timed_run(pwm, us, stop_us, message):
@@ -49,8 +53,8 @@ def timed_run(pwm, us, stop_us, message):
     return seconds
 
 
-def calibrate(region):
-    pwm = PWM(Pin(SERVO_PINS[region - 1]))
+def calibrate(region, pin):
+    pwm = PWM(Pin(pin))
     pwm.freq(50)
     stop_us = 1500
     try:
@@ -81,14 +85,28 @@ def calibrate(region):
     if up_s < 1 or down_s < 1 or up_s > 60 or down_s > 60:
         print("Each trip must take 1 to 60 seconds to be accurate. Not saved.")
         return
+    # The pin goes in wiring.json (like the touchscreen does), the rest in calibration.json.
+    wiring = load("wiring.json")
+    for k in list(wiring):               # one pin drives one servo
+        if k != str(region) and isinstance(wiring[k], dict) and wiring[k].get("pin") == pin:
+            del wiring[k]
+    wiring[str(region)] = {"pin": pin, "kind": "C"}
+    with open("wiring.json", "w") as f:
+        json.dump(wiring, f)
     cal = load()
-    cal[str(region)] = {"stop_us": stop_us, "reverse": reverse, "run_us": RUN_US,
-                        "up_s": round(up_s, 3), "down_s": round(down_s, 3)}
+    cal[str(region)] = {"kind": "C", "stop_us": stop_us, "reverse": reverse,
+                        "run_us": RUN_US, "up_s": round(up_s, 3), "down_s": round(down_s, 3)}
     with open("calibration.json", "w") as f:
         json.dump(cal, f)
-    print("Saved region %d: up %.2f s, down %.2f s" % (region, up_s, down_s))
+    print("Saved region %d (GP%d): up %.2f s, down %.2f s" % (region, pin, up_s, down_s))
 
 
 if __name__ == "__main__":
     print("Calibrated so far:", sorted(int(k) for k in load()))
-    calibrate(int(input("Which region (1-11)? ")))
+    region = int(input("Which region (1-11)? "))
+    pin = int(input("Which GP pin is its servo plugged into? GP"))
+    if pin not in USABLE_PINS:
+        print("GP%d can't drive a servo (GP23-25 and GP29 run the wireless, GP26 is the knob)."
+              % pin)
+    else:
+        calibrate(region, pin)

@@ -9,10 +9,18 @@
 #  - Drag the YEAR slider (or turn the knob) and every region jumps to
 #    that year's real climate data.
 #  - Drag any REGION slider to set that one by hand.
-#  - CALIBRATE sets up a servo: a short bump to check which way is up,
-#    then up to the top, then TWO rounds of a timed trip down and a timed
-#    trip back up (you start each one and tap when it gets there). The two
-#    rounds are averaged. Trips start at full speed at once and stop dead.
+#  - CALIBRATE sets up a servo. Tap the GP pin it's plugged into. A new
+#    pin wiggles its servo, then you tap which region it is and whether
+#    it's a normal servo (spins round) or a special one (goes to a set
+#    position). The Pico keeps that in wiring.json, apart from the
+#    calibrations, so next time that pin goes straight to calibrating.
+#    "Reassign a pin" asks again, for a pin whose servo changed.
+#      Then a short bump to check which way is up, then up to the top,
+#    then TWO rounds of a timed trip down and a timed trip back up (you
+#    start each one and tap when it gets there). The two rounds are
+#    averaged. Trips start at full speed at once and stop dead.
+#      Special servos do exactly the same: the Pico makes them pretend to
+#    spin. They stop now and then to re-count; the stopwatch skips those.
 #  - Nothing is sent to the Pico until you touch something, so starting
 #    the panel never moves the servos on its own. (One exception: if the
 #    Pico was left stuck in calibrate mode, it is told to leave it, and
@@ -48,6 +56,21 @@ SPREAD_WARN = 0.15           # the two timed rounds differ by more than 15%? say
 TAP_GUARD_S = 0.4            # taps this soon after a button appears are a bounce: ignored
 ANSWER_MS = 3000             # how long to wait for the Pico to answer
 KICKS_ALLOWED = 3            # restarts of the Pico's main.py allowed per minute
+
+# Pins a servo may be plugged into (same list as the Pico's main.py).
+# GP23-25 and GP29 run the Pico W's wireless, GP26 is the knob.
+USABLE_PINS = list(range(23)) + [27, 28]
+WIGGLE_US = 250              # picking a pin wiggles that servo: this hard,
+WIGGLE_S = 0.25              #   this long one way, then the same back
+SPECIAL_SLOWER = 3.5         # special servos stop to re-count now and then, so a run
+                             # takes up to this many times longer by the clock (time
+                             # limits only: the stopwatch itself skips the pauses)
+
+
+# Pins 16 apart (GP2 and GP18, ...) share ONE signal inside the Pico, so
+# two servos on them always move together.
+def pwm_output(pin):
+    return pin % 16
 
 LOCK_FILE = "/tmp/climate-map.lock"     # shared with run_map.py
 
@@ -278,11 +301,18 @@ class CalibrateScreen:
         self.link = panel.link
         self.root = panel.root
         self.region = None
+        self.pin = None              # GP pin of the servo being set up
+        self.kind = "C"              # "C" normal (spins round), "P" special (set position)
         self.reverse = False
         self.stop_us = 1500          # the Pico tells us its real values
         self.run_us = 100
-        self.done = set()
-        self.redo = set()            # set up at a different speed
+        # What the Pico has saved: region -> {"pin": n or None, "kind": "C"/"P",
+        # "redo": True if it needs doing again}
+        self.setups = {}
+        self.paused_at = None        # special servo: re-counting since (stopwatch waits)
+        self.paused_s = 0.0          # special servo: seconds of re-counting in this run
+        self.recounting = False      # special servo: the Pico said PAUSE (not GO yet)
+        self.buttons_at = 0.0        # when set_buttons last put up new buttons
         self.step = None
         self.started = None          # when the current run started
         self.auto_job = None         # timer that stops a run nobody tapped for
@@ -322,8 +352,8 @@ class CalibrateScreen:
         if self.brake_job is not None:           # a new command beats a pending "off"
             self.root.after_cancel(self.brake_job)
             self.brake_job = None
-        if self.region is not None:
-            self.link.command("CALPWM %d %d" % (self.region, us))
+        if self.pin is not None:
+            self.link.command("CALPWM %d %d" % (self.pin, us))
 
     # A dead stop: the "stand still" signal makes the servo brake hard,
     # where no signal at all lets it coast on a little. Then signal off.
@@ -348,10 +378,18 @@ class CalibrateScreen:
     def set_buttons(self, buttons, columns=None, big=False):
         for w in self.buttons.winfo_children():
             w.destroy()
+        for c in range(8):           # undo the pin grid's equal-width columns
+            self.buttons.columnconfigure(c, uniform="", weight=0)
         columns = columns or max(1, len(buttons))
+        self.buttons_at = time.monotonic()
         made = []
         for n, (label, action, color) in enumerate(buttons):
-            b = tk.Button(self.buttons, text=label, command=action,
+            # New buttons often appear right where the last tap was: a tap
+            # that comes too soon after is a bounce, so it's ignored.
+            def tapped(action=action):
+                if time.monotonic() - self.buttons_at >= TAP_GUARD_S:
+                    action()
+            b = tk.Button(self.buttons, text=label, command=tapped,
                           font=("DejaVu Sans", 28 if big else 20, "bold"), bd=0,
                           padx=60 if big else 26, pady=40 if big else 26,
                           bg=color or TROUGH, fg=TEXT, activebackground=ACCENT,
@@ -370,9 +408,21 @@ class CalibrateScreen:
     def start_run(self, limit=MAX_RUN_S, on_timeout=None):
         self.cancel()
         self.started = time.monotonic()
+        # Still re-counting after the last stop? Then it waits: not moving yet.
+        self.paused_at = self.started if self.recounting else None
+        self.paused_s = 0.0
+        if self.kind == "P":
+            limit *= SPECIAL_SLOWER
         self.auto_job = self.root.after(int(limit * 1000), on_timeout or self.run_too_long)
         if self.tick_job is None:
             self.tick()
+
+    # Seconds since the run started, not counting a special servo's re-count
+    # pauses (it isn't moving then).
+    def elapsed(self):
+        now = time.monotonic()
+        paused = self.paused_s + (now - self.paused_at if self.paused_at is not None else 0)
+        return now - self.started - paused
 
     def run_too_long(self):
         self.auto_job = None
@@ -400,7 +450,8 @@ class CalibrateScreen:
 
     def tick(self):
         if self.started is not None:
-            self.info.config(text="%.1f s" % (time.monotonic() - self.started))
+            self.info.config(text="%.1f s%s" % (self.elapsed(), "  (re-counting...)"
+                                                if self.paused_at is not None else ""))
             self.tick_job = self.root.after(100, self.tick)
         else:
             self.tick_job = None
@@ -408,6 +459,7 @@ class CalibrateScreen:
     # ----- opening / closing -----
     def open(self):
         self.region = None
+        self.pin = None
         self.step = "waiting"
         self.title.config(text="Calibrate")
         self.say("Talking to the Pico...")
@@ -427,23 +479,43 @@ class CalibrateScreen:
         self.cancel()
         self.pulse(0)
         self.link.command("OFF")     # in calibrate mode: cuts EVERY servo's signal
-        if self.region is None:
+        if self.pin is None:
             return
         self.step = "stopped"
-        self.say("Stopped. Servo %d has no signal now." % self.region)
-        self.set_buttons([("Start this servo again", lambda: self.choose(self.region), None),
-                          ("Pick another servo", self.show_pick, None)])
+        self.say("Stopped. GP%d has no signal now." % self.pin)
+        if self.region is not None and self.wired_pin(self.region) == self.pin:
+            again = ("Start this servo again", self.start_kind, None)
+        else:
+            again = ("Wiggle it again", self.wiggle, None)    # still finding its region
+        self.set_buttons([again, ("Pick another pin", self.show_pick, None)])
 
     # ----- answers from the Pico -----
     def handle(self, words):
         if words[:2] == ["CAL", "ON"] and len(words) >= 4:
             self.run_us = int(words[2])
             self.stop_us = int(words[3])
-            # "3*" = servo 3 was set up at a different speed: needs redoing
-            self.done = {w for w in words[4:] if not w.endswith("*")}
-            self.redo = {w[:-1] for w in words[4:] if w.endswith("*")}
+            # "3:17:C:ok" = region 3, normal servo on GP17, set up. The last part
+            # is ok / redo (needs doing again) / new (pin known, not set up yet).
+            # A "-" pin = the pin isn't known yet.
+            self.setups = {}
+            for w in words[4:]:
+                parts = w.split(":")
+                if len(parts) != 4 or not parts[0].isdigit():
+                    continue
+                self.setups[int(parts[0])] = {
+                    "pin": int(parts[1]) if parts[1].isdigit() else None,
+                    "kind": parts[2], "state": parts[3]}
             if self.step == "waiting":
                 self.show_pick()
+        elif words[0] == "WIRED" and len(words) == 2 and self.step == "wiring":
+            self.wired()
+        elif words[0] == "WIREFAIL" and self.step == "wiring":
+            self.step = "wire_failed"
+            if len(words) == 4 and words[2] == "SHARED" and words[3].isdigit():
+                self.say(self.shared_text(self.pin, int(words[3])))
+            else:
+                self.say("The Pico wouldn't take GP%d for this servo." % self.pin)
+            self.set_buttons([("Pick another pin", self.show_pick, ACCENT)], big=True)
         elif words[0] == "SAVED" and len(words) == 2 and self.step == "saving":
             self.show_saved()
         elif words[0] == "SAVEFAIL" and self.step == "saving":
@@ -452,38 +524,140 @@ class CalibrateScreen:
                      "Each trip must take 1 to 60 seconds. Let's start again from the top.",
                      "down %.1f s   up %.1f s" % (self.down_s, self.up_s))
             self.set_buttons([("Start again", self.show_up, ACCENT)], big=True)
+        # A special servo stopped to re-count / carries on: the stopwatch waits.
+        elif words[0] in ("PAUSE", "GO") and len(words) == 2 and words[1] == str(self.pin):
+            now = time.monotonic()
+            self.recounting = words[0] == "PAUSE"
+            if self.recounting:
+                if self.started is not None and self.paused_at is None:
+                    self.paused_at = now
+            elif self.paused_at is not None:
+                self.paused_s += now - self.paused_at
+                self.paused_at = None
         elif words == ["CLEARED"] and self.step == "clearing":
             self.show_cleared()
+        elif words == ["WIRECLEARED"] and self.step == "clearing_wire":
+            self.show_wire_cleared()
+
+    # ----- what's set up where -----
+    def done_count(self):
+        return sum(1 for s in self.setups.values() if s["state"] == "ok")
+
+    def wired_pin(self, region):
+        return self.setups.get(region, {}).get("pin")
+
+    def region_on(self, pin):
+        for r, s in self.setups.items():
+            if s["pin"] == pin:
+                return r
+        return None
+
+    # The region whose pin shares a signal with `pin` (but isn't `pin`), or None.
+    def sharing(self, pin, ignore_region=None):
+        for r, s in self.setups.items():
+            other = s["pin"]
+            if (r != ignore_region and other is not None and other != pin
+                    and pwm_output(other) == pwm_output(pin)):
+                return r
+        return None
+
+    def shared_text(self, pin, region):
+        other = self.setups.get(region, {}).get("pin")
+        return ("GP%d and GP%s (servo %d, %s) share ONE signal inside the Pico,\n"
+                "so they would always move together. Plug this servo into a free pin\n"
+                "that doesn't share (pins 16 apart share, like GP2 and GP18)."
+                % (pin, other if other is not None else "?", region, REGIONS[region - 1][0]))
 
     # ----- the steps -----
-    def show_pick(self):
+    # Pick a pin. A pin that already belongs to a region goes straight to
+    # calibrating it (the Pico keeps the pins in wiring.json, apart from the
+    # calibrations). A new pin wiggles its servo, then you say which region
+    # it is. "Reassign a pin" makes a pin that belongs to a region ask again.
+    def show_pick(self, changing=False):
         self.cancel()
         self.pulse(0)
         self.region = None
+        self.pin = None
         self.step = "pick"
         self.title.config(text="Calibrate")
-        text = "Which servo? Turn the servo power ON and keep a hand on the switch."
-        if self.redo:
-            text += "\nYellow = set up at a different speed, do it again."
-        self.say(text, "%d of 11 done" % len(self.done))
+        if changing:
+            text = ("Reassign: tap a pin. Its servo wiggles, then you say which region\n"
+                    "it is and which type (normal or special) again.")
+        else:
+            text = ("Which pin? Servo power ON, hand on the switch. A new pin wiggles its\n"
+                    "servo, then you say which region it is. A known pin starts calibrating.")
+            if any(s["state"] == "redo" for s in self.setups.values()):
+                text += "\nYellow = needs setting up again."
+            lost = sorted(r for r, s in self.setups.items() if s["pin"] is None)
+            if lost:
+                text += ("\nNo pin yet for servo %s: tap the pin it's plugged into."
+                         % " or ".join(str(r) for r in lost))
+        self.say(text, "%d of 11 done" % self.done_count())
         buttons = []
-        for i, (name, _) in enumerate(REGIONS, 1):
-            ok = str(i) in self.done
-            redo = str(i) in self.redo
-            mark = "  ✓" if ok else ("  redo" if redo else "")
-            buttons.append(("%d %s%s" % (i, name, mark), lambda i=i: self.choose(i),
-                            GOOD if ok else (REDO if redo else None)))
-        buttons.append(("Remove all\ncalibrations", self.ask_clear, DANGER))
-        made = self.set_buttons(buttons, columns=4)
+        for pin in USABLE_PINS:
+            r = self.region_on(pin)
+            share = self.sharing(pin)
+            if r is not None:
+                s = self.setups[r]
+                label = "GP%d\n%d %s%s" % (pin, r, REGIONS[r - 1][0] if 1 <= r <= 11 else "?",
+                                           " ★" if s["kind"] == "P" else "")
+                if changing:
+                    color, action = ACCENT, (lambda p=pin: self.try_pin(p))
+                else:
+                    color = {"ok": GOOD, "redo": REDO}.get(s["state"])
+                    action = lambda r=r: self.choose(r)
+            elif share is not None:
+                label = "GP%d\nshares GP%s" % (pin, self.setups[share]["pin"])
+                color, action = None, (lambda p=pin: self.try_pin(p))
+            else:
+                label, color, action = "GP%d\n–" % pin, None, (lambda p=pin: self.try_pin(p))
+            buttons.append((label, action, color))
+        if changing:
+            buttons.append(("Cancel", self.show_pick, None))
+        else:
+            buttons.append(("Reassign\npin or type", lambda: self.show_pick(changing=True), None))
+            buttons.append(("Remove all\ncalibrations", lambda: self.ask_twice("clear"), DANGER))
+            buttons.append(("Reset all\npins & types", lambda: self.ask_twice("wire"), DANGER))
+        columns = 6
+        made = self.set_buttons(buttons, columns=columns)
+        for c in range(columns):
+            self.buttons.columnconfigure(c, uniform="pin", weight=1)
         for b in made:
-            b.config(font=("DejaVu Sans", 15, "bold"), padx=10, pady=16, width=19)
-        self.clear_button = made[-1]
+            b.config(font=("DejaVu Sans", 13, "bold"), padx=6, pady=6)
+            b.grid_configure(padx=4, pady=4)
+        if not changing:
+            self.danger_buttons = {"clear": made[-2], "wire": made[-1]}
 
     # Two taps, so one stray touch can't wipe every setup.
-    def ask_clear(self):
-        self.clear_button.config(text="Tap again to\nERASE all", command=self.do_clear,
-                                 bg="#ff5555")
+    def ask_twice(self, which):
+        self.show_pick()             # only one button may be waiting for its 2nd tap
+        button = self.danger_buttons[which]
+        action = self.do_clear if which == "clear" else self.do_clear_wiring
+        asked = time.monotonic()
+
+        def confirm():
+            if time.monotonic() - asked >= TAP_GUARD_S:      # not a bounce of the 1st tap
+                action()
+        button.config(text="Tap again to\nERASE all", command=confirm, bg="#ff5555")
         self.auto_job = self.root.after(4000, self.show_pick)    # changed your mind
+
+    def do_clear_wiring(self):
+        self.cancel()
+        self.step = "clearing_wire"
+        self.say("Forgetting every pin and type...")
+        self.set_buttons([])
+        self.link.command("CLEARWIRE")
+        self.wait_for_answer("clearing_wire", "The Pico didn't answer, nothing was reset.\n\n"
+                                              "It needs the new main.py. Tap Back.")
+
+    # Calibrations are kept: a servo given its pin again (same type) is set up again.
+    def show_wire_cleared(self):
+        self.setups = {r: dict(s, pin=None, state="redo") for r, s in self.setups.items()
+                       if s["state"] != "new"}
+        self.show_pick()
+        self.say("Every pin and type was reset. Tap each pin to say which region it is.\n"
+                 "(Calibrations are kept: same type again = no need to recalibrate.)",
+                 "%d of 11 done" % self.done_count())
 
     def do_clear(self):
         self.cancel()
@@ -494,19 +668,133 @@ class CalibrateScreen:
         self.wait_for_answer("clearing", "The Pico didn't answer, nothing was erased.\n\n"
                                          "It needs the new main.py. Tap Back.")
 
+    # The pins are kept: only the calibrations are gone.
     def show_cleared(self):
-        self.done = set()
-        self.redo = set()
+        self.setups = {r: dict(s, state="new") for r, s in self.setups.items()
+                       if s["pin"] is not None}
         self.show_pick()
-        self.say("All calibrations removed. Every servo needs setting up again.",
-                 "0 of 11 done")
+        self.say("All calibrations removed (the pins are kept).\n"
+                 "Every servo needs setting up again.", "0 of 11 done")
 
+    # A pin that belongs to a region was tapped: straight to calibrating.
     def choose(self, region):
-        self.cancel()
+        s = self.setups[region]
         self.region = region
+        self.pin = s["pin"]
+        self.kind = s["kind"]
+        self.title.config(text="Servo %d: %s (GP%d%s)" % (region, REGIONS[region - 1][0],
+                                                         self.pin, " ★" if self.kind == "P" else ""))
+        self.start_kind()
+
+    # A new pin (or one being reassigned): wiggle it, then ask which region.
+    def try_pin(self, pin):
+        self.cancel()
+        self.pulse(0)
+        self.region = None
+        self.pin = pin
+        self.recounting = False
+        self.title.config(text="GP%d" % pin)
+        self.wiggle()
+
+    # A little each way (equal time, so it ends about where it started).
+    def wiggle(self):
+        self.step = "wiggle"
+        self.say("Watch the map: the servo on GP%d wiggles..." % self.pin)
+        self.set_buttons([])
+        self.pulse(self.stop_us + WIGGLE_US)
+
+        def back():
+            self.pulse(self.stop_us - WIGGLE_US)
+            self.auto_job = self.root.after(int(WIGGLE_S * 1000), done)
+
+        def done():
+            self.auto_job = None
+            self.pulse(0)
+            self.show_which_region()
+        # auto_job, so STOP (or Back) also cancels the rest of the wiggle
+        self.auto_job = self.root.after(int(WIGGLE_S * 1000), back)
+
+    def show_which_region(self):
+        self.step = "which_region"
+        self.say("Which region is the servo on GP%d? (It just wiggled.)\n"
+                 "Nothing moved? Check its wire, or pick another pin." % self.pin)
+        buttons = []
+        for i, (name, _) in enumerate(REGIONS, 1):
+            s = self.setups.get(i)
+            note = ""
+            if s is not None and s["pin"] == self.pin:
+                note = "\n(this pin)"
+            elif s is not None and s["pin"] is not None:
+                note = "\n(now GP%d)" % s["pin"]
+            buttons.append(("%d %s%s" % (i, name, note), lambda i=i: self.choose_region(i),
+                            GOOD if s is not None and s["pin"] == self.pin else None))
+        buttons.append(("Wiggle again", self.wiggle, ACCENT))
+        buttons.append(("Nothing moved", self.show_pick, None))
+        made = self.set_buttons(buttons, columns=5)
+        for b in made:
+            b.config(font=("DejaVu Sans", 14, "bold"), padx=8, pady=12, width=16)
+
+    def choose_region(self, region):
+        # A pin that shares its signal with ANOTHER region's pin can't work.
+        # (Sharing with this region's old pin is fine: that one is replaced.)
+        share = self.sharing(self.pin, ignore_region=region)
+        if share is not None:
+            self.step = "shared"
+            self.say(self.shared_text(self.pin, share))
+            self.set_buttons([("Pick another pin", self.show_pick, ACCENT)], big=True)
+            return
+        self.region = region
+        self.title.config(text="Servo %d: %s (GP%d)" % (region, REGIONS[region - 1][0], self.pin))
+        self.ask_kind()
+
+    # Asked once, with the pin (it's kept in wiring.json too).
+    def ask_kind(self):
+        self.step = "which_kind"
+        self.say("What kind of servo is servo %d?\n"
+                 "Normal ones just spin. Special ones (the better kind) know where they\n"
+                 "are: each signal is an exact spot, even many turns away." % self.region)
+        self.set_buttons([("Normal\nspins round", lambda: self.save_wire("C"), None),
+                          ("Special ★\ngoes to a position", lambda: self.save_wire("P"), None)])
+
+    def save_wire(self, kind):
+        self.kind = kind
+        self.step = "wiring"
+        self.say("Saving: servo %d is on GP%d..." % (self.region, self.pin))
+        self.set_buttons([])
+        self.link.command("WIRE %d %d %s" % (self.region, self.pin, kind))
+        self.wait_for_answer("wiring", "The Pico didn't answer, so the pin wasn't saved.\n\n"
+                                       "Tap Back, then open Calibrate again.")
+
+    # The Pico saved the pin: remember it here too, then calibrate.
+    def wired(self):
+        old = self.setups.get(self.region)
+        for r, s in self.setups.items():
+            if r != self.region and s["pin"] == self.pin:
+                s["pin"] = None              # the Pico took this pin off that servo
+        # Same servo on a new pin: its calibration still holds. Another kind: redo.
+        if old is None or old["state"] == "new":
+            state = "new"
+        elif old["kind"] != self.kind:
+            state = "redo"
+        else:
+            state = old["state"]
+        self.setups[self.region] = {"pin": self.pin, "kind": self.kind, "state": state}
+        self.title.config(text="Servo %d: %s (GP%d%s)" % (self.region, REGIONS[self.region - 1][0],
+                                                         self.pin, " ★" if self.kind == "P" else ""))
+        self.start_kind()
+
+    # Saved as the wrong type: save the other type (same pin) and start over.
+    def switch_kind(self):
+        self.cancel()
+        self.pulse(0)
+        self.save_wire("P" if self.kind == "C" else "C")
+
+    def start_kind(self):
+        self.cancel()
+        self.pulse(0)
         self.reverse = False
-        self.title.config(text="Servo %d: %s" % (region, REGIONS[region - 1][0]))
-        self.show_bump()
+        self.recounting = False
+        self.show_bump()             # special servos too: they pretend to spin
 
     # Step 1: a short bump UP, to check which way is up before any long run
     def show_bump(self, switched=False):
@@ -520,7 +808,13 @@ class CalibrateScreen:
             text = ("Step 1 of 6: Put the piece near the MIDDLE.\n"
                     "Tap Bump: it moves for a moment. Watch which way it goes.")
         self.say(text)
-        self.set_buttons([("Bump", self.bump, ACCENT)], big=True)
+        if self.kind == "P":
+            wrong = "Wrong type? It's a NORMAL servo (just spins)"
+        else:
+            wrong = "Wrong type? It's a SPECIAL servo ★ (knows where it is)"
+        made = self.set_buttons([("Bump", self.bump, ACCENT),
+                                 (wrong, self.switch_kind, None)], columns=1, big=True)
+        made[1].config(font=("DejaVu Sans", 14, "bold"), padx=20, pady=10, wraplength=700)
 
     def bump(self):
         self.step = "bumping"
@@ -597,7 +891,7 @@ class CalibrateScreen:
     def at_bottom(self):
         if self.bounced():
             return
-        seconds = time.monotonic() - self.started
+        seconds = self.elapsed()
         self.cancel()
         self.brake()
         if seconds < 1:
@@ -624,7 +918,7 @@ class CalibrateScreen:
     def at_top_again(self):
         if self.bounced():
             return
-        seconds = time.monotonic() - self.started
+        seconds = self.elapsed()
         self.cancel()
         self.brake()
         if seconds < 1:
@@ -678,19 +972,20 @@ class CalibrateScreen:
         self.step = "saving"
         self.say("Saving the average of both rounds...",
                  "down %.2f s   up %.2f s" % (self.down_s, self.up_s))
-        self.link.command("SAVE %d %d %.3f %.3f" % (self.region, 1 if self.reverse else 0,
-                                                   self.up_s, self.down_s))
+        self.link.command("SAVE %d %s %d %.3f %.3f" % (self.region, self.kind,
+                                                       1 if self.reverse else 0,
+                                                       self.up_s, self.down_s))
         self.wait_for_answer("saving", "The Pico didn't answer, so this servo may not be saved.\n\n"
                                        "Tap Back, then open Calibrate again to check.")
 
     def show_saved(self):
         self.step = "saved"
-        self.done.add(str(self.region))
-        self.redo.discard(str(self.region))
-        self.say("Servo %d is set up ✓  1 = bottom, 100 = top.\n"
-                 "Saved the average of both rounds: down %.2f s, up %.2f s.\n\n"
+        self.setups[self.region] = {"pin": self.pin, "kind": self.kind, "state": "ok"}
+        saved = ("Saved the average of both rounds: down %.2f s, up %.2f s."
+                 % (self.down_s, self.up_s))
+        self.say("Servo %d (GP%d) is set up ✓  1 = bottom, 100 = top.\n%s\n\n"
                  "When you tap Done, every set-up servo goes up to the top (its home)."
-                 % (self.region, self.down_s, self.up_s), "%d of 11 done" % len(self.done))
+                 % (self.region, self.pin, saved), "%d of 11 done" % self.done_count())
         self.set_buttons([("Set up another", self.show_pick, None),
                           ("Done", self.close, GOOD)])
 
@@ -1095,9 +1390,12 @@ class Panel:
             if words[0] == "SETTINGS":
                 self.settings.handle(words)
                 return                   # too long for the status bar
-            if self.cal.step is not None and words[0] in ("CAL", "SAVED", "SAVEFAIL",
-                                                          "CLEARED"):
+            if self.cal.step is not None and words[0] in ("CAL", "SAVED", "SAVEFAIL", "CLEARED",
+                                                          "WIRED", "WIREFAIL", "WIRECLEARED",
+                                                          "PAUSE", "GO"):
                 self.cal.handle(words)
+            if words[0] in ("PAUSE", "GO"):
+                return                   # (not worth showing)
             self.status.config(text="Pico: " + value)
 
 
