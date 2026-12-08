@@ -20,6 +20,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 DATA = os.path.join(HERE, "servo_positions.csv")
 PICO_USB_ID = 0x2E8A        # Raspberry Pi's USB id
 
+REGIONS = 11
 KNOB_LOW = 40               # the knob never quite reaches 0 or 4095,
 KNOB_HIGH = 4055            # so anything past these counts as the end
 LOCK_FILE = "/tmp/climate-map.lock"     # shared with map_panel.py
@@ -40,15 +41,15 @@ def take_lock():
     return f
 
 
+# forecast[i] is True for years the prediction model forecasts (not measured).
 def load_positions():
-    years, rows = [], []
+    years, rows, forecast = [], [], []
     with open(DATA, newline="") as f:
-        reader = csv.reader(f)
-        next(reader)        # skip the header
-        for row in reader:
-            years.append(int(row[0]))
-            rows.append([int(x) for x in row[1:]])
-    return years, rows
+        for row in csv.DictReader(f):
+            years.append(int(row["year"]))
+            rows.append([int(row["region_%d" % r]) for r in range(1, REGIONS + 1)])
+            forecast.append(row.get("forecast") == "1")
+    return years, rows, forecast
 
 
 # Turns a knob reading into a row number. It is a little "sticky" so a
@@ -75,7 +76,7 @@ def find_pico():
     return None
 
 
-def talk(link, years, rows):
+def talk(link, years, rows, forecast):
     picker = YearPicker(len(years))
     shown = None
     text = b""
@@ -94,7 +95,8 @@ def talk(link, years, rows):
                 # Pico that was just reset gets its positions back on its own.
                 link.write(("POS " + " ".join(map(str, rows[index])) + "\n").encode())
                 if index != shown:
-                    print("Year", years[index], rows[index], flush=True)
+                    print("Year", years[index], "(forecast, today's path)" if forecast[index]
+                          else "(measured)", rows[index], flush=True)
                     shown = index
             elif words:
                 print("Pico:", " ".join(words), flush=True)
@@ -105,8 +107,10 @@ def main():
     if lock is None:
         print("map_panel.py (or another run_map.py) is already running. Quit it first.")
         return
-    years, rows = load_positions()
+    years, rows, forecast = load_positions()
     print("Loaded %d years, %d-%d" % (len(years), years[0], years[-1]), flush=True)
+    if any(forecast):
+        print("Forecast (today's path) from %d" % years[forecast.index(True)], flush=True)
     while True:
         port = find_pico()
         if port is None:
@@ -116,7 +120,7 @@ def main():
         try:
             with serial.Serial(port, 115200, timeout=0.1, write_timeout=1) as link:
                 print("Connected to", port, flush=True)
-                talk(link, years, rows)
+                talk(link, years, rows, forecast)
         except (serial.SerialException, OSError) as problem:
             print("Lost the Pico:", problem, flush=True)
             time.sleep(2)

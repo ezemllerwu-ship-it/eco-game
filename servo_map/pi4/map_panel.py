@@ -7,7 +7,8 @@
 #
 #  - Every region slider goes from 1 (bottom) to 100 (top).
 #  - Drag the YEAR slider (or turn the knob) and every region jumps to
-#    that year's real climate data.
+#    that year's real climate data. Past 2025 it shows the prediction
+#    model's forecast for today's path, marked FORECAST next to the year.
 #  - Drag any REGION slider to set that one by hand.
 #  - CALIBRATE sets up a servo. Tap the GP pin it's plugged into. A new
 #    pin wiggles its servo, then you tap which region it is and whether
@@ -107,8 +108,9 @@ SETTINGS = [
 REDO = "#c9a227"             # calibrated at a different speed
 
 # Same scale as convert_climate.py, only used to show degrees on screen
+# (degrees F above the pre-industrial average, 1850-1900, like the prediction model)
 BOTTOM_F = -1.5
-TOP_F = 4.0
+TOP_F = 8.5
 
 REGIONS = [
     ("Northeast",    "ME NH VT MA RI CT NY PA NJ DE MD"),
@@ -132,21 +134,22 @@ ACCENT = "#f08a3c"
 TROUGH = "#2e353f"
 GOOD = "#3fae6a"
 DANGER = "#d23b3b"
+FORECAST = "#6cb4ff"         # years the prediction model forecasts
 
 BUTTON = dict(font=("DejaVu Sans", 15, "bold"), bd=0, padx=14, pady=14,
               bg=TROUGH, fg=TEXT, activebackground=ACCENT, activeforeground=BG)
 TOP_BUTTON = dict(BUTTON, padx=10)      # a bit narrower, so the year slider has room
 
 
+# forecast[i] is True for years the prediction model forecasts (not measured).
 def load_positions():
-    years, rows = [], []
+    years, rows, forecast = [], [], []
     with open(DATA, newline="") as f:
-        reader = csv.reader(f)
-        next(reader)
-        for row in reader:
-            years.append(int(row[0]))
-            rows.append([int(x) for x in row[1:]])
-    return years, rows
+        for row in csv.DictReader(f):
+            years.append(int(row["year"]))
+            rows.append([int(row["region_%d" % r]) for r in range(1, len(REGIONS) + 1)])
+            forecast.append(row.get("forecast") == "1")
+    return years, rows, forecast
 
 
 # The Pico works in 0-1000. The screen shows 1-100.
@@ -1149,10 +1152,11 @@ class SettingsScreen:
 #  The main screen
 # ------------------------------------------------------------
 class Panel:
-    def __init__(self, root, years, rows, link):
+    def __init__(self, root, years, rows, forecast, link):
         self.root = root
         self.years = years
-        self.steps = [y for y in years if (y - years[0]) % YEAR_STEP == 0]   # 1930, 1940...
+        self.forecast = forecast
+        self.steps = [y for y in years if (y - years[0]) % YEAR_STEP == 0]   # 1850, 1860...
         self.rows = [[to_slider(p) for p in row] for row in rows]   # 1-100
         self.link = link
         self.positions = list(self.rows[0])
@@ -1180,6 +1184,7 @@ class Panel:
         self.settings = SettingsScreen(self)
         self.show_year(0, send=False)
         self.year_label.config(text="Ready", fg=DIM)
+        self.kind_label.config(text="")
         self.root.after(50, self.poll_link)
 
     # ----- top bar: year slider + buttons -----
@@ -1190,6 +1195,10 @@ class Panel:
         self.year_label = tk.Label(top, text="", width=7, font=("DejaVu Sans", 28, "bold"),
                                    bg=PANEL, fg=ACCENT)
         self.year_label.pack(side="left", padx=(12, 4))
+        # MEASURED or FORECAST, so nobody mistakes a prediction for a record
+        self.kind_label = tk.Label(top, text="", width=12, justify="left", anchor="w",
+                                   font=("DejaVu Sans", 11, "bold"), bg=PANEL, fg=DIM)
+        self.kind_label.pack(side="left", padx=(0, 4))
 
         self.year_var = tk.IntVar(value=self.years[0])
         self.year_slider = tk.Scale(
@@ -1287,6 +1296,10 @@ class Panel:
         self.year_index = index
         self.positions = list(self.rows[index])
         self.year_label.config(text=str(self.years[index]), fg=ACCENT)
+        if self.forecast[index]:
+            self.kind_label.config(text="FORECAST\ntoday's path", fg=FORECAST)
+        else:
+            self.kind_label.config(text="MEASURED", fg=DIM)
         if self.year_var.get() != self.years[index]:
             self.year_var.set(self.years[index])
         for i, s in enumerate(self.sliders):
@@ -1311,6 +1324,7 @@ class Panel:
         self.positions[i] = value
         self.update_value(i)
         self.year_label.config(text="Manual", fg=TEXT)
+        self.kind_label.config(text="")
         self.send()
 
     def update_value(self, i):
@@ -1405,11 +1419,11 @@ def main():
         print("The map panel (or run_map.py) is already running. Only one may talk "
               "to the Pico.", file=sys.stderr)
         sys.exit(1)
-    years, rows = load_positions()
+    years, rows, forecast = load_positions()
     link = PicoLink()
     link.start()
     root = tk.Tk()
-    Panel(root, years, rows, link)
+    Panel(root, years, rows, forecast, link)
     root.mainloop()
 
 
